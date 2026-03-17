@@ -49,24 +49,6 @@ if(BUILD_SHARED_LIBS)
         )
 endif()
 
-if(WIN32)
-
-    install(FILES
-        linalg.asp
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/../asp/include/asp-lib
-        COMPONENT Runtime
-        )
-
-else()
-
-    install(FILES
-        linalg.asp
-        DESTINATION include/asp-lib
-        COMPONENT Development
-        )
-
-endif()
-
 if(INSTALL_DEV)
 
     if(NOT BUILD_SHARED_LIBS)
