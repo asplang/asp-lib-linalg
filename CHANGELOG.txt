@@ -1,0 +1,10 @@
+Asp linalg library change log
+========================
+
+The following is a history of changes to the Asp linalg library software, in reverse
+chronological order.
+
+Changes
+-------
+Version 0.1.0.0:
+- Initial release

@@ -1,0 +1,51 @@
+#
+# Asp application function specifications - linalg .
+#
+# These functions are based on ...
+#
+
+lib
+
+def array(data) = AspLib_array
+def array_to_list(array) = AspLib_array_to_list
+
+#array_set operates in place
+def array_set(array,index,value) = AspLib_array_set
+#produces a new array
+def add_array(array_1, array_2) = AspLib_add_array
+def shape(array) = AspLib_shape
+def zeroes(shape) = AspLib_zeroes
+def subtract_array(array_1, array_2) = AspLib_subtract_array
+def matmul(array_1, array_2) = AspLib_matmul
+def scale(array, factor) = AspLib_scale
+def transpose(array, should_conjugate=False) = AspLib_transpose
+def copy(array) = AspLib_copy
+def reshape(array, new_shape) = AspLib_reshape
+def get(array, index) = AspLib_get
+def vstack(array_top, array_bottom) = AspLib_vstack
+def hstack(array_left, array_right) = AspLib_hstack
+def inv(matrix) = AspLib_inv
+
+#returns two arrays for the matrices Q and R
+def qr_factorization(matrix_A) = AspLib_qr_factorization
+
+#returns a list of eigenvalues
+def eig(matrix_A) = AspLib_eig
+
+# returns a list of integers, or list of tuples containing two integers where the condition is true
+# here value is either a numeric, or a tuple defining a complex number, and condition is a 2-character string lt, gt, eq, ne, le, ge
+def find(array, value, condition, tolerance) = AspLib_find
+
+#returns a float or complex
+def norm(array) = AspLib_norm
+def trace(array) = AspLib_trace
+def dot(vector_a, vector_b) = AspLib_dot
+
+#returns a tuple containing the row_echelon_form array, as well as the computed determinant of the array
+def row_echelon_form(array) = AspLib_row_echelon_form
+
+#returns the vector X which is the solution to the system of equations Ax = b
+def solve_linear(matrix_A, vector_b) = AspLib_solve_linear
+
+#returns the vector X which is the cross product axb
+def cross(vector_a, vector_b) = AspLib_cross

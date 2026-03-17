@@ -1,0 +1,12 @@
+#
+# Asp library test function specifications.
+#
+
+include sys
+include type
+include collect
+include iter
+
+include 'test-common'
+
+import linalg
