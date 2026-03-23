@@ -172,7 +172,7 @@ bool asp_array_subtract(const asp_array_t * minuend, const asp_array_t *subtrahe
  */
 bool asp_array_multiply(const asp_array_t * multiplicand, const asp_array_t *multiplier, asp_array_t **product)
 {
-        /* Check that matrices are valid */
+    /* Check that matrices are valid */
     if (multiplicand->row_count == 0 || multiplier->row_count == 0)
     {
         return false;
@@ -1084,7 +1084,6 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
     /* This computes the eigenvalues of a matrix A.
        Note for this to be true, the matrix A must be a square matrix.
        This should be done by using ARPACK, or by implementing our own QR algorithm to compute the eigenvalues.*/
-
     if (matrix_A == NULL || eigen_values == NULL ||
         matrix_A->row_count <= 0 || matrix_A->row_count != matrix_A->column_count)
     {
@@ -1127,7 +1126,6 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
     asp_array_t *matrix_Q = NULL;
     asp_array_t *matrix_R = NULL;
     asp_array_t *matrix_A_updated = NULL;
-    asp_array_t *eig_vecs_product = NULL;
 
     /* Initially, set up matrix_A_updated = matrix_A */
     matrix_A_updated = (asp_array_t *)mymalloc(sizeof(asp_array_t) + matrix_A->row_count*matrix_A->column_count*sizeof(complex_t));
@@ -1155,10 +1153,6 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
             {
                 myfree(matrix_A_updated);
             }
-            if (eig_vecs_product != NULL)
-            {
-                myfree(eig_vecs_product);
-            }
             return false;
         }
 
@@ -1177,41 +1171,7 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
             {
                 myfree(matrix_A_updated);
             }
-            if (eig_vecs_product != NULL)
-            {
-                myfree(eig_vecs_product);
-            }
             return false;
-        }
-
-        /* Compute updated eigen vector estimates. */
-        if (i == 0)
-        {
-            memcpy((*eigen_vectors)->data,matrix_Q->data,matrix_Q->row_count*matrix_Q->column_count*sizeof(complex_t));
-        }
-        else
-        {
-            if (!asp_array_multiply((*eigen_vectors), matrix_Q, &eig_vecs_product))
-            {
-                if (matrix_Q != NULL)
-                {
-                    myfree(matrix_Q);
-                }
-                if (matrix_R != NULL)
-                {
-                    myfree(matrix_R);
-                }
-                if (matrix_A_updated != NULL)
-                {
-                    myfree(matrix_A_updated);
-                }
-                if (eig_vecs_product != NULL)
-                {
-                    myfree(eig_vecs_product);
-                }
-                return false;
-            }
-            memcpy((*eigen_vectors)->data,eig_vecs_product->data,eig_vecs_product->row_count*eig_vecs_product->column_count*sizeof(complex_t));
         }
 
         bool within_tolerance = true;
@@ -1275,6 +1235,180 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
         }
     }
 
+    /* Create temporary arrays used for eigenvector computation. */
+    asp_array_t *a_minus_lambdaI = (asp_array_t *)mymalloc(sizeof(asp_array_t) + matrix_A->row_count*matrix_A->column_count*sizeof(complex_t));
+    if (a_minus_lambdaI == NULL)
+    {
+        if (matrix_Q != NULL)
+        {
+            myfree(matrix_Q);
+        }
+        if (matrix_R != NULL)
+        {
+            myfree(matrix_R);
+        }
+        if (matrix_A_updated != NULL)
+        {
+            myfree(matrix_A_updated);
+        }
+        if (a_minus_lambdaI != NULL)
+        {
+            myfree(a_minus_lambdaI);
+        }
+        return false;
+    }
+    a_minus_lambdaI->row_count = matrix_A->row_count;
+    a_minus_lambdaI->column_count = matrix_A->column_count;
+
+    asp_array_t *intermediate_column = mymalloc(sizeof(asp_array_t) + matrix_A->row_count*sizeof(complex_t));
+    if (intermediate_column == NULL)
+    {
+        if (matrix_Q != NULL)
+        {
+            myfree(matrix_Q);
+        }
+        if (matrix_R != NULL)
+        {
+            myfree(matrix_R);
+        }
+        if (matrix_A_updated != NULL)
+        {
+            myfree(matrix_A_updated);
+        }
+        if (a_minus_lambdaI != NULL)
+        {
+            myfree(a_minus_lambdaI);
+        }
+        if (intermediate_column != NULL)
+        {
+            myfree(intermediate_column);
+        }
+        return false;
+    }
+    intermediate_column->row_count = matrix_A->row_count;
+    intermediate_column->column_count = 1;
+
+    /* Iterate through all of the eigenvalues and compute the corresponding eigen vectors */
+    for (int eig_val_index = 0; eig_val_index < matrix_A->column_count; eig_val_index++)
+    {
+        /* Initialize the matrix to be the initial matrix minus the eigenvalues on the diagonal. */
+        memset(a_minus_lambdaI->data,0,matrix_A->row_count*matrix_A->column_count*sizeof(complex_t));
+        for (int row = 0; row < a_minus_lambdaI->row_count; row++)
+        {
+            a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + row] = eigen_values[eig_val_index];
+        }
+        memset(intermediate_column->data,0,matrix_A->row_count*sizeof(complex_t));
+
+        if (!asp_array_subtract(matrix_A, a_minus_lambdaI, &a_minus_lambdaI))
+        {
+            /* Some error with the subtraction */
+            if (matrix_Q != NULL)
+            {
+                myfree(matrix_Q);
+            }
+            if (matrix_R != NULL)
+            {
+                myfree(matrix_R);
+            }
+            if (matrix_A_updated != NULL)
+            {
+                myfree(matrix_A_updated);
+            }
+            if (a_minus_lambdaI != NULL)
+            {
+                myfree(a_minus_lambdaI);
+            }
+            if (intermediate_column != NULL)
+            {
+                myfree(intermediate_column);
+            }
+            return false;
+        }
+
+        /* Check if this eigenvalue has "zero columns", indicating that there exists an eigenvector pointed in that direction. */
+        int multiplicity = 0;
+        for (int column = 0; column < a_minus_lambdaI->column_count; column++)
+        {
+            for (int row = 0; row < a_minus_lambdaI->row_count; row++)
+            {
+                intermediate_column->data[row] = a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + column];
+            }
+            /* Check if columns are empty after subtracting the eigenvalue */
+            if (asp_array_norm(intermediate_column) <= FLOAT_ZERO_THRESHOLD)
+            {
+                /* Increment multiplicity and set an eigenvector pointed in that direction */
+                complex_t unity = {1.0f, 0.0f};
+                (*eigen_vectors)->data[(column*(*eigen_vectors)->column_count) + eig_val_index + multiplicity] = unity;
+                multiplicity++;
+            }
+        }
+        if (multiplicity > 0)
+        {
+            /* we've found a zero column, increment eig_val_index by the multiplicity and continue */
+            eig_val_index = eig_val_index + (multiplicity - 1);
+            continue;
+        }
+
+        int start_row = 0;
+        for (int column = 0; column < a_minus_lambdaI->column_count - 1; column++)
+        {
+            start_row = column+1;
+            if (complex_magnitude(a_minus_lambdaI->data[(column*a_minus_lambdaI->column_count) + column]) <= FLOAT_ZERO_THRESHOLD)
+            {
+                /* We've found the break in the diagonals, exit out at this column. */
+                start_row--;
+                break;
+            }
+
+            for (int row = column; row < a_minus_lambdaI->row_count; row++)
+            {
+                if (complex_magnitude(a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + column]) > FLOAT_ZERO_THRESHOLD)
+                {
+                    complex_t value_at_column = a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + column];
+                    for (int selection_column = 0; selection_column < a_minus_lambdaI->column_count; selection_column++)
+                    {
+                        a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + selection_column] = complex_divide(a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + selection_column],value_at_column);
+                    }
+                    if (row > column)
+                    {
+                        /* It has been made ==1 due to the previous loop, subtract the row with the diagonal element of interest (A-lI[row] = A-lI[row] - A-lI[col]) */
+                        for (int selection_column = 0; selection_column < a_minus_lambdaI->column_count; selection_column++)
+                        {
+                            a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + selection_column] = complex_subtract(a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + selection_column], a_minus_lambdaI->data[(column*a_minus_lambdaI->column_count) + selection_column]);
+                        }
+                    }
+                }
+            }
+
+        }
+
+        memset(intermediate_column->data,0,matrix_A->row_count*sizeof(complex_t));
+        intermediate_column->data[start_row].real = 1.0f;
+        for (int row = start_row - 1; row >= 0; row--)
+        {
+            /* intermediate_column->data[row] = matmul(-1.0f*A_minus_my_I[row],eigen_vector as it is right now) */
+            complex_t row_value = {0.0f, 0.0f};
+            for (int index = 0; index < a_minus_lambdaI->column_count; index++)
+            {
+                complex_t matrix_value = {-1.0f*a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + index].real, -1.0f*a_minus_lambdaI->data[(row*a_minus_lambdaI->column_count) + index].imaginary};
+                row_value = complex_add(row_value, complex_multiply(matrix_value,intermediate_column->data[index]));
+            }
+            intermediate_column->data[row] = row_value;
+        }
+
+        /* normalize eigen_vector and make sure it's in the eigen_vectors set */
+        double row_magnitude = asp_array_norm(intermediate_column);
+        if (row_magnitude > FLOAT_ZERO_THRESHOLD)
+        {
+            complex_t row_mag_complex = {1.0f/row_magnitude, 0.0f};
+            asp_array_scale(intermediate_column, row_mag_complex, &intermediate_column);
+        }
+        for (int row = 0; row < (*eigen_vectors)->row_count; row++)
+        {
+            (*eigen_vectors)->data[(row*(*eigen_vectors)->column_count) + eig_val_index] = intermediate_column->data[row];
+        }
+    }
+
     /* Free matrices used solely for the computation. */
     if (matrix_Q != NULL)
     {
@@ -1288,9 +1422,13 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
     {
         myfree(matrix_A_updated);
     }
-    if (eig_vecs_product != NULL)
+    if (a_minus_lambdaI != NULL)
     {
-        myfree(eig_vecs_product);
+        myfree(a_minus_lambdaI);
+    }
+    if (intermediate_column != NULL)
+    {
+        myfree(intermediate_column);
     }
     return true;
 }
