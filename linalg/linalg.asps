@@ -46,6 +46,7 @@ def row_echelon_form(array) = AspLib_row_echelon_form
 
 #returns the vector X which is the solution to the system of equations Ax = b
 def solve_linear(matrix_A, vector_b) = AspLib_solve_linear
+def solve_lstsq(matrix_A, vector_b) = AspLib_solve_lstsq
 
 #returns the vector X which is the cross product axb
 def cross(vector_a, vector_b) = AspLib_cross

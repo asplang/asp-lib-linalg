@@ -57,7 +57,7 @@ things to include:
 	- qr factorization of a matrix *
 	- singular value decomposition
 		- and singular values of a matrix?
-	- eigenvalues of a general matrix * (need to get eigenvectors still)
+	- eigenvalues of a general matrix *
 	- matrix and vector norm *
 		- Note: for matrix norms there are many different norms one might want. We will implement the frobenius norm
 	- condition number of a matrix
@@ -2934,6 +2934,51 @@ ASP_LIB_API AspRunResult AspLib_solve_linear
 
 
     if (!asp_solve_linear(linalg_matrix_A, linalg_vector_b, &vector_x))
+    {
+        if (vector_x != NULL)
+        {
+            myfree(vector_x);
+        }
+        return AspRunResult_Application;
+    }
+
+    *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, vector_x, linalg_destructor);
+    if (*return_value == NULL)
+    {
+        myfree(vector_x);
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_solve_lstsq
+    (AspEngine *engine,
+     AspDataEntry *matrix_A,
+     AspDataEntry *vector_b,
+     AspDataEntry **return_value)
+{
+    /* Check that inputs are arrays. */
+    if (!AspIsAppPointerObject(matrix_A) || !AspIsAppPointerObject(vector_b))
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    int16_t appType_matrix_A = 0;
+    int16_t appType_vector_b = 0;
+    asp_array_t *linalg_matrix_A = NULL;
+    asp_array_t *linalg_vector_b = NULL;
+    asp_array_t *vector_x = NULL;
+    if (!AspAppPointerObjectValues(engine, matrix_A, &appType_matrix_A, (void **)&linalg_matrix_A) ||
+        !AspAppPointerObjectValues(engine, vector_b, &appType_vector_b, (void **)&linalg_vector_b) ||
+        appType_matrix_A != TYPE_ARRAY ||
+        appType_vector_b != TYPE_ARRAY)
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+
+    if (!asp_solve_lstsq(linalg_matrix_A, linalg_vector_b, &vector_x))
     {
         if (vector_x != NULL)
         {

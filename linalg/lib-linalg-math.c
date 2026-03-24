@@ -455,11 +455,11 @@ bool asp_array_transpose(const asp_array_t *array, bool make_conjugate, asp_arra
             {
                 if (make_conjugate)
                 {
-                    (*transposed_array)->data[(column*(*transposed_array)->column_count) + row] = array->data[(row*array->column_count) + column];
+                    (*transposed_array)->data[(column*(*transposed_array)->column_count) + row] = complex_conjugate(array->data[(row*array->column_count) + column]);
                 }
                 else
                 {
-                    (*transposed_array)->data[(column*(*transposed_array)->column_count) + row] = complex_conjugate(array->data[(row*array->column_count) + column]);
+                    (*transposed_array)->data[(column*(*transposed_array)->column_count) + row] = array->data[(row*array->column_count) + column];
                 }
             }
         }
@@ -709,6 +709,106 @@ bool asp_solve_linear(const asp_array_t *matrix_A, const asp_array_t *vector_b, 
     myfree(row_echelon_array);
     myfree(augmented_matrix);
 
+    return true;
+}
+
+bool asp_solve_lstsq(const asp_array_t *matrix_A, asp_array_t *vector_b, asp_array_t **vector_x)
+{
+    /* This function attempts to solve the best fit to the equation Ax = b, if the system has linearly independent columns. */
+    /* Note that this works for A e C(mxn), x e C(nx1), b e C(mx1). If m=n, this is the exact solution. */
+    if (matrix_A == NULL ||
+        vector_b == NULL ||
+        vector_x == NULL ||
+        matrix_A->row_count <= 0 ||
+        matrix_A->column_count <= 0 ||
+        vector_b->row_count != matrix_A->row_count ||
+        (vector_b->column_count != 0 && vector_b->column_count != 1))
+    {
+        /* Vector b must have the correct number of elements and must be either a 1D array, or a column vector*/
+        return false;
+    }
+
+    /* The solution to the least squares problem is achieved by solving the linear equation:
+       A.T*A*x = A.T*b
+       This is because to be the minimum solution, the error vector e= b-Ax must be orthogonal
+       to the column space of A, so A.T*e = 0.
+       A.T(b-Ax) = 0
+       A.Tb - A.TAx = 0
+       A.TAx = A.Tb*/
+
+    asp_array_t *a_T = NULL;
+    asp_array_t *a_T_a = NULL;
+    asp_array_t *a_T_b = NULL;
+
+    if (!asp_array_transpose(matrix_A, true, &a_T))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        return false;
+    }
+
+    if (!asp_array_multiply(a_T, matrix_A, &a_T_a))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        return false;
+    }
+
+    if (!asp_array_multiply(a_T, vector_b, &a_T_b))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (a_T_b != NULL)
+        {
+            myfree(a_T_b);
+        }
+        return false;
+    }
+
+    if (!asp_solve_linear(a_T_a, a_T_b, vector_x))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (a_T_b != NULL)
+        {
+            myfree(a_T_b);
+        }
+        return false;
+    }
+
+    /* Free arrays used for intermediate computation.*/
+    if (a_T != NULL)
+    {
+        myfree(a_T);
+    }
+    if (a_T_a != NULL)
+    {
+        myfree(a_T_a);
+    }
+    if (a_T_b != NULL)
+    {
+        myfree(a_T_b);
+    }
     return true;
 }
 

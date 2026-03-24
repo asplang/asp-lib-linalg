@@ -134,4 +134,9 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
  */
 bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv);
 
+/*
+ *
+ */
+bool asp_solve_lstsq(const asp_array_t *matrix_A, asp_array_t *vector_b, asp_array_t **vector_x);
+
 #endif

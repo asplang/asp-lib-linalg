@@ -225,3 +225,14 @@ if arr_inv is None:
 else:
     print(linalg.array_to_list(arr_inv))
 
+print("Testing least squares solutions!")
+arr_35 = linalg.array([[(1,2),2,3],[(4,2),5,6],[7,8,10],[11,13,-2],[2,0,5],[123,456,0]])
+arr_36 = linalg.array([[1],[2],[21],[19],[5],[128]])
+
+arr_37 = linalg.solve_lstsq(arr_35,arr_36)
+print(linalg.array_to_list(arr_37))
+arr_35 = linalg.array([[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]])
+arr_36 = linalg.array([[1],[2],[21],[19],[5],[128]])
+
+arr_37 = linalg.solve_lstsq(arr_35,arr_36)
+print(linalg.array_to_list(arr_37))
