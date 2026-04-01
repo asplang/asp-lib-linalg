@@ -139,4 +139,9 @@ bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv);
  */
 bool asp_solve_lstsq(const asp_array_t *matrix_A, asp_array_t *vector_b, asp_array_t **vector_x);
 
+/*
+ *
+ */
+bool singular_value_decomposition(const asp_array_t *matrix_A, asp_array_t **matrix_U, asp_array_t **matrix_S, asp_array_t **matrix_V);
+
 #endif

@@ -236,3 +236,12 @@ arr_36 = linalg.array([[1],[2],[21],[19],[5],[128]])
 
 arr_37 = linalg.solve_lstsq(arr_35,arr_36)
 print(linalg.array_to_list(arr_37))
+
+print("Testing SVD!!!!!!!!!!!!!!!")
+arr_37 = linalg.array([[1,2,3],[4,5,6],[7,8,10]])
+my_svd_vals = linalg.svd(arr_37)
+print("Computed SVD")
+print(linalg.array_to_list(my_svd_vals[0]))
+print(linalg.array_to_list(my_svd_vals[1]))
+print(linalg.array_to_list(my_svd_vals[2]))
+print("Done")

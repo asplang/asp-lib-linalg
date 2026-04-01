@@ -34,7 +34,7 @@ things to include:
 		- array(data) *done
 		- zeroes(shape) *done
 		- shape(asp_array_type) *done
-                - set (set values of the array to a provided value) *done *with a todo
+                - set (set values of the array to a provided value) *done
                 - copy *
                 - reshape *
                 - get (gets a single float value, or a 1D array, or a 2D array) *
@@ -65,7 +65,7 @@ things to include:
 	- matrix rank (computed using SVD method)
 	- trace *
 	- solving equations (solving linear matrix equations) *
-	- least-squares solution to a linear matrix equation
+	- least-squares solution to a linear matrix equation *
         - matrix inverse *
 	- pseudo-inverse of a matrix
 	- transpose *
@@ -3259,6 +3259,94 @@ ASP_LIB_API AspRunResult AspLib_eig
 
     if (!AspTupleAppend(engine, *return_value, eig_vals_list, true) ||
         !AspTupleAppend(engine, *return_value, eig_vecs, true))
+    {
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_svd
+    (AspEngine *engine,
+     AspDataEntry *matrix_A,
+     AspDataEntry **return_value)
+{
+    /* Check that inputs are arrays. */
+    if (!AspIsAppPointerObject(matrix_A))
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    int16_t appType = 0;
+    asp_array_t *linalg_matrix = NULL;
+    if (!AspAppPointerObjectValues(engine, matrix_A, &appType, (void **)&linalg_matrix) ||
+        appType != TYPE_ARRAY)
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    if (linalg_matrix->row_count <= 0)
+    {
+        return AspRunResult_Application;
+    }
+
+    asp_array_t *matrix_U = NULL;
+    asp_array_t *matrix_S = NULL;
+    asp_array_t *matrix_V = NULL;
+    if (!singular_value_decomposition(linalg_matrix, &matrix_U, &matrix_S, &matrix_V))
+    {
+        if (matrix_U != NULL)
+        {
+            myfree(matrix_U);
+        }
+        if (matrix_S != NULL)
+        {
+            myfree(matrix_S);
+        }
+        if (matrix_V != NULL)
+        {
+            myfree(matrix_V);
+        }
+        return AspRunResult_Application;
+    }
+
+    /* Return a tuple containing (eigen_values, eigen_vectors)*/
+    *return_value = AspNewTuple(engine);
+    if ((*return_value) == NULL)
+    {
+        myfree(matrix_U);
+        myfree(matrix_S);
+        myfree(matrix_V);
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    AspDataEntry *U_entry = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, matrix_U, linalg_destructor);
+    if (U_entry == NULL)
+    {
+        myfree(matrix_U);
+        myfree(matrix_S);
+        myfree(matrix_V);
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    AspDataEntry *S_entry = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, matrix_S, linalg_destructor);
+    if (S_entry == NULL)
+    {
+        myfree(matrix_S);
+        myfree(matrix_V);
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    AspDataEntry *V_entry = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, matrix_V, linalg_destructor);
+    if (V_entry == NULL)
+    {
+        myfree(matrix_V);
+        return AspRunResult_OutOfDataMemory;
+    }
+
+    if (!AspTupleAppend(engine, *return_value, U_entry, true) ||
+        !AspTupleAppend(engine, *return_value, S_entry, true) ||
+        !AspTupleAppend(engine, *return_value, V_entry, true))
     {
         return AspRunResult_OutOfDataMemory;
     }

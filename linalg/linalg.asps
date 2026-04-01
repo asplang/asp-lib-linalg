@@ -32,6 +32,9 @@ def qr_factorization(matrix_A) = AspLib_qr_factorization
 #returns a list of eigenvalues
 def eig(matrix_A) = AspLib_eig
 
+#returns three matrices, USV where A=USV with S being the diagonal matrix of non-zero singular values
+def svd(matrix_A) = AspLib_svd
+
 # returns a list of integers, or list of tuples containing two integers where the condition is true
 # here value is either a numeric, or a tuple defining a complex number, and condition is a 2-character string lt, gt, eq, ne, le, ge
 def find(array, value, condition, tolerance) = AspLib_find

@@ -507,7 +507,7 @@ bool asp_array_to_row_echelon(const asp_array_t *array, asp_array_t **row_echelo
         int non_zero_row = -1;
         for (int row = column; row < array->row_count; row++)
         {
-            if (complex_magnitude((*row_echelon_array)->data[(row*array->row_count) + column]) > FLOAT_ZERO_THRESHOLD)
+            if (complex_magnitude((*row_echelon_array)->data[(row*array->column_count) + column]) > FLOAT_ZERO_THRESHOLD)
             {
                 non_zero_row = row;
                 break;
@@ -1539,16 +1539,248 @@ bool singular_value_decomposition(const asp_array_t *matrix_A, asp_array_t **mat
        with U being the m*r matrix of left-singular vectors,
        S being the r*r diagonal matrix of singular values,
        and V being the r*n matrix of right singular values. */
+    if (matrix_A == NULL || matrix_U == NULL || matrix_S == NULL || matrix_V == NULL ||
+        matrix_A->row_count <= 0 || matrix_A->column_count <= 0)
+    {
+        /* Must provide a square 2D matrix and an empty list to hold the eigen values */
+        return false;
+    }
+
+    /* Since S is rxr, an unknown number of singular values, preallocated matrices are not supported */
+    if ((*matrix_U) != NULL || (*matrix_S) != NULL || (*matrix_V) != NULL)
+    {
+        return false;
+    }
 
     //Step 1: Compute A_T and A_T*A
+    asp_array_t *a_T = NULL;
+    asp_array_t *a_T_a = NULL;
+
+    if (!asp_array_transpose(matrix_A, true, &a_T))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        return false;
+    }
+
+    if (!asp_array_multiply(a_T, matrix_A, &a_T_a))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        return false;
+    }
 
     //Step 2: Determine the eigenvalues of A_T*A and sort these in descending oder, in the absolute sense. Square roots these to obtain the singular values of A
+    complex_t eigenvalues[a_T_a->row_count];
+    memset(eigenvalues,0,sizeof(eigenvalues));
+    asp_array_t *eigenvectors = NULL;
+
+    if (!compute_eigen_values(a_T_a, eigenvalues, &eigenvectors))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (eigenvectors != NULL)
+        {
+            myfree(eigenvectors);
+        }
+        return false;
+    }
+
 
     //Step 3: Construct the diagonal matrix S by placing singular values in descending order along its diagonal. Compute its inverse S^-1
+    // First, we order the eigenvalues in their proper order and determine how many non-zero eigenvalues there are.
+    int eigen_value_order[a_T_a->row_count];
+    int num_singular_values = 0;
+    for (int i = 0; i < a_T_a->row_count; i++)
+    {
+        eigen_value_order[i] = i;
+    }
+    for (int i = 0; i < a_T_a->row_count; i++)
+    {
+        bool swapped = false;
+        for (int j = 0; j < a_T_a->row_count - i - 1; j++)
+        {
+            if (complex_magnitude(eigenvalues[eigen_value_order[j]]) < complex_magnitude(eigenvalues[eigen_value_order[j+1]]))
+            {
+                int temp_val = eigen_value_order[j];
+                eigen_value_order[j] = eigen_value_order[j+1];
+                eigen_value_order[j+1] = temp_val;
+            }
+        }
+        if (!swapped)
+        {
+            // Done sorting
+            break;
+        }
+    }
+    for (int i = 0; i < a_T_a->row_count; i++)
+    {
+        if (complex_magnitude(eigenvalues[i]) > FLOAT_ZERO_THRESHOLD)
+        {
+            /* Exclude all zeroes from the singular values. */
+            num_singular_values++;
+        }
+    }
+
+    /* we now now the dimension of r in the mxr, rxr, rxn matrices, so we can allocate all of these arrays.*/
+    (*matrix_U) = (asp_array_t *)mymalloc(sizeof(asp_array_t) + matrix_A->row_count*num_singular_values*sizeof(complex_t));
+    (*matrix_S) = (asp_array_t *)mymalloc(sizeof(asp_array_t) + num_singular_values*num_singular_values*sizeof(complex_t));
+    (*matrix_V) = (asp_array_t *)mymalloc(sizeof(asp_array_t) + num_singular_values*matrix_A->column_count*sizeof(complex_t));
+    if ((*matrix_U) == NULL || (*matrix_S) == NULL || (*matrix_V) == NULL)
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (eigenvectors != NULL)
+        {
+            myfree(eigenvectors);
+        }
+        return false;
+    }
+    (*matrix_U)->row_count = matrix_A->row_count;
+    (*matrix_U)->column_count = num_singular_values;
+    (*matrix_S)->row_count = num_singular_values;
+    (*matrix_S)->column_count = num_singular_values;
+    (*matrix_V)->row_count = num_singular_values;
+    (*matrix_V)->column_count = matrix_A->column_count;
+    memset((*matrix_U)->data,0,matrix_A->row_count*num_singular_values*sizeof(complex_t));
+    memset((*matrix_S)->data,0,num_singular_values*num_singular_values*sizeof(complex_t));
+    memset((*matrix_V)->data,0,num_singular_values*matrix_A->column_count*sizeof(complex_t));
+
+    /* Construct matrix S as the ordered (by magnitude) eigenvalues along the diagonal.*/
+    for (int eigen_index = 0; eigen_index < num_singular_values; eigen_index++)
+    {
+        (*matrix_S)->data[(eigen_index*(*matrix_S)->column_count) + eigen_index] = complex_sqrt(eigenvalues[eigen_value_order[eigen_index]]);
+    }
+
+    /* compute s_inverse from matrix_S */
+    asp_array_t *matrix_S_inv = NULL;
+    if (!asp_array_inverse((*matrix_S), &matrix_S_inv))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (eigenvectors != NULL)
+        {
+            myfree(eigenvectors);
+        }
+        if (matrix_S_inv != NULL)
+        {
+            myfree(matrix_S_inv);
+        }
+        return false;
+    }
 
     //Step 4: Use the ordered eigenvalues from step 2 and compute the eigenvectors of A_T*A. Place these eigenvectors along the columns of V and compute its transpose, V_T
+    //Step 4: Use the ordered eigenvalues from step 2 and compute the eigenvectors of A_T*A. Place these eigenvectors along the rows of V (each eigenvector should be n elements, and V has r rows)
+//TODO: Can combine this loop with the previous loop through singular values
+    for (int eigen_index = 0; eigen_index < num_singular_values; eigen_index++)
+    {
+        /* get the eigen vector located at column eigen_value_order[eigen_index], and place that eigen vector in matrix_V */
+        for (int value_ind = 0; value_ind < (*matrix_V)->column_count; value_ind++)
+        {
+            (*matrix_V)->data[(eigen_index*(*matrix_V)->column_count) + value_ind] = eigenvectors->data[(eigen_value_order[eigen_index]*eigenvectors->column_count) + value_ind];
+        }
+    }
 
-    //Step 5: Compute U as U = A*V*S^-1
+    //Step 5: Compute U as U = A*V_T*S^-1
+
+    asp_array_t *matrix_A_V = NULL;
+    if (!asp_array_multiply(matrix_A, *matrix_V, &matrix_A_V))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (eigenvectors != NULL)
+        {
+            myfree(eigenvectors);
+        }
+        if (matrix_S_inv != NULL)
+        {
+            myfree(matrix_S_inv);
+        }
+        if (matrix_A_V != NULL)
+        {
+            myfree(matrix_A_V);
+        }
+        return false;
+    }
+
+    if (!asp_array_multiply(matrix_A_V, matrix_S_inv, matrix_U))
+    {
+        if (a_T != NULL)
+        {
+            myfree(a_T);
+        }
+        if (a_T_a != NULL)
+        {
+            myfree(a_T_a);
+        }
+        if (eigenvectors != NULL)
+        {
+            myfree(eigenvectors);
+        }
+        if (matrix_S_inv != NULL)
+        {
+            myfree(matrix_S_inv);
+        }
+        if (matrix_A_V != NULL)
+        {
+            myfree(matrix_A_V);
+        }
+        return false;
+    }
+
+    //Delete Intermediate Matrices
+    if (a_T != NULL)
+    {
+        myfree(a_T);
+    }
+    if (a_T_a != NULL)
+    {
+        myfree(a_T_a);
+    }
+    if (eigenvectors != NULL)
+    {
+        myfree(eigenvectors);
+    }
+    if (matrix_S_inv != NULL)
+    {
+        myfree(matrix_S_inv);
+    }
+    if (matrix_A_V != NULL)
+    {
+        myfree(matrix_A_V);
+    }
 
     return true;
 }
