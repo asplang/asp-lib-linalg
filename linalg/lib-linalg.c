@@ -2321,13 +2321,12 @@ ASP_LIB_API AspRunResult AspLib_vstack
     }
 
     /* Always produces a 2D array. */
-
-    array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + (linalg_array_top->row_count + linalg_array_bottom->column_count)*columns*sizeof(complex_t));
+    array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + (linalg_array_top->row_count + linalg_array_bottom->row_count)*columns*sizeof(complex_t));
     if (array_copy == NULL)
     {
         return AspRunResult_Application;
     }
-    array_copy->row_count = linalg_array_top->row_count + linalg_array_bottom->column_count;
+    array_copy->row_count = linalg_array_top->row_count + linalg_array_bottom->row_count;
     array_copy->column_count = columns;
     /* Copy all array data. */
     memcpy(array_copy->data,linalg_array_top->data, linalg_array_top->row_count*columns*sizeof(complex_t));
