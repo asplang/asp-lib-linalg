@@ -2472,26 +2472,55 @@ ASP_LIB_API AspRunResult AspLib_reshape
     {
         int num_tuple_values = 0;
         AspCount(engine, new_shape, &num_tuple_values);
-        if (num_tuple_values != 2)
-        {
-            return AspRunResult_Application;
-        }
-        /* Extract row and column index to update. */
-        if (!AspIsInteger(AspElement(engine,new_shape,0)) || !AspIsInteger(AspElement(engine,new_shape,1)) )
-        {
-            return AspRunResult_Application;
-        }
 
-        if (!AspIntegerValue(AspElement(engine,new_shape,0), &new_rows) ||
-            !AspIntegerValue(AspElement(engine,new_shape,1), &new_columns) ||
-            new_rows == 0)
+        if (num_tuple_values == 2)
+        {
+            /* Extract row and column index to update. */
+            if (!AspIsInteger(AspElement(engine,new_shape,0)) || !AspIsInteger(AspElement(engine,new_shape,1)) )
+            {
+                return AspRunResult_Application;
+            }
+
+            if (!AspIntegerValue(AspElement(engine,new_shape,0), &new_rows) ||
+                !AspIntegerValue(AspElement(engine,new_shape,1), &new_columns) ||
+                new_rows == 0)
+            {
+                return AspRunResult_Application;
+            }
+        }
+        else if (num_tuple_values == 1)
+        {
+            /* Extract row and column index to update. */
+            if (!AspIsInteger(AspElement(engine,new_shape,0)) )
+            {
+                return AspRunResult_Application;
+            }
+
+            if (!AspIntegerValue(AspElement(engine,new_shape,0), &new_rows) || new_rows == 0)
+            {
+                return AspRunResult_Application;
+            }
+            new_columns = 0;
+        }
+        else
         {
             return AspRunResult_Application;
         }
 
         //Note that numpy doesn't raise an error if the new shape is not valid, it returns a copy of the original array. Not sure if we want to mimic that behaviour.
         /* If one of the values is negative, set it to be the needed value if able.*/
-        if (new_rows < 0 && new_columns > 0)
+        if (new_columns == 0)
+        {
+            if (new_rows < 0)
+            {
+                new_rows = old_rows*old_columns;
+            }
+            else if (new_rows != old_rows*old_columns)
+            {
+                return AspRunResult_Application;
+            }
+        }
+        else if (new_rows < 0 && new_columns > 0)
         {
             /* Set the number of rows to the value needed by the given number of columns. */
             if ((old_rows*old_columns)%new_columns != 0)
@@ -2509,7 +2538,7 @@ ASP_LIB_API AspRunResult AspLib_reshape
             }
             new_columns = (old_rows*old_columns)/new_rows;
         }
-        else if (new_rows <= 0 || new_columns < 0)
+        else if (new_rows <= 0 || new_rows*new_columns != old_rows*old_columns)
         {
             return AspRunResult_Application;
         }

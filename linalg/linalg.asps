@@ -14,7 +14,7 @@ def array_set(array,index,value) = AspLib_array_set
 #produces a new array
 def add_array(array_1, array_2) = AspLib_add_array
 def shape(array) = AspLib_shape
-def zeroes(shape) = AspLib_zeroes
+def zeros(shape) = AspLib_zeroes
 def subtract_array(array_1, array_2) = AspLib_subtract_array
 def matmul(array_1, array_2) = AspLib_matmul
 def scale(array, factor) = AspLib_scale

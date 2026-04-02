@@ -23,7 +23,6 @@ print(linalg.array_to_list(arr_6))
 arr_7 = linalg.array([[1,2],0..4:3])
 print(linalg.array_to_list(arr_7))
 
-
 print("Setting array values!!!")
 arr_8 = linalg.array([[1,2,3,4,5],[6,7,8,9,10],[11,12,13,14,15]])
 print(linalg.array_to_list(arr_8))
@@ -66,16 +65,16 @@ print(linalg.shape(arr_8))
 print(linalg.shape(arr_9))
 
 print("Test creating an array of zeroes with a 1D shape")
-arr_10 = linalg.zeroes((7,))
+arr_10 = linalg.zeros((7,))
 print(linalg.array_to_list(arr_10))
 
 print("Test creating an array of zeroes with a 2D shape")
-arr_11 = linalg.zeroes((4,4))
+arr_11 = linalg.zeros((4,4))
 print(linalg.array_to_list(arr_11))
 
 
 print("Testing matrix subtraction")
-arr_12 = linalg.zeroes((2,2))
+arr_12 = linalg.zeros((2,2))
 arr_13 = linalg.array([[1,1],[1,1]])
 print(linalg.array_to_list(linalg.subtract_array(arr_12,arr_13)))
 
