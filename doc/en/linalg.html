@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang='en'>
+
+  <head>
+
+    <meta name='keywords' content='Asp, Python, Script, Embedded'>
+    <link rel='stylesheet' href='styles.css'>
+
+    <title>Asp Linear Algebra Reference</title>
+
+  </head>
+
+  <body>
+
+    <center><big>Asp Linear Algebra Library</big></center>
+
+    <p>
+    <a href='../index.html'>Other languages</a>
+    </p>
+
+    <hr>
+
+    <h1>Asp Linear Algebra Reference</h1>
+
+    <h2>Introduction</h2>
+
+    <p>
+    This document provides details about the use and implementation of the linear
+    algebra library for the Asp programming language. This library is maintained
+    in a separate git repository from the other Asp-library code, however it is
+    strongly encouraged that users consult that documentation as well.
+    </p>
+
+    <h3>A note to application developers</h3>
+
+    <p>
+    When incorporating script-callable functions into an application, the
+    developer has choices for how the functions will be made available to
+    scripts. By using <code>include</code> in the application specification
+    file (<q><span class='tt'>*.asps</span></q>), the functions appear in the
+    <code>sys</code> module and can be called by either specifying its name
+    alone or preceding the name with <q><code>sys.</code></q>. If
+    <code>import</code> is used instead, the functions appear in the specified
+    module, the name of which is either the base name of the spec file or the
+    <q><code>as</code></q> name). In this case, the module name must be used to
+    access the function.
+    </p>
+
+    <p>
+    When incorporating the library described in this document into
+    applications, it is highly recommended that developers <code>import</code>
+    them. Doing so will provide a common experience to script writers moving
+    between applications.
+    </p>
+
+    <h2>The library</h2>
+
+    <p>
+    The following sections cover both the scripting api of the linear algebra
+    library as well as the backend implementation of the algorithms. This was
+    written with the intention of being highly portable with minimal
+    requirements for external libraries. It does rely on the standard C
+    header files string.h and math.h, which can bloat the compiled size for
+    truly space limited applications. However, for most users, this should be
+    an acceptably small library to perform their math for robotics needs.
+    </p>
+
+    <h3>Library API</h3>
+
+    <p>
+    The library takes heavy inspiration from the python NumPy library, so
+    the available functions should be familiar to those who are familiar with
+    NumPy. However, there are some differences both in the interface and the
+    backend that are important to note. The first of which is that NumPy
+    supports variable data types in all of its arrays, allowing the python
+    script to dictate what kind of data is stored at different array elements.
+    Since this library is focused on specifically mathematics for robotics,
+    this feature was discarded. Instead, all arrays elements are internally
+    complex numbers represented using a pair of doubles to represent the real
+    and imaginary portions. Unlike python, Asp does not support complex numbers
+    out of the box, so when defining an array, a user can provide both a real
+    and imaginary component using a tuple, or simply provide a numeric value
+    which will be converted into the real component of the number. Another
+    significant difference from NumPy is that this library only supports 1D and
+    2D arrays, wheras NumPy allows you to define higher dimensional arrays of
+    data.
+    </p>
+
+    <table>
+      <tr>
+        <th>NumPy Syntax</th>
+        <th>Asp Library Syntax</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.array(data)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.array(data)</code></li>
+        </td>
+        <td>
+          Creates an array from the data. The data has a few acceptable forms,
+          and is further documented in the sections below.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>ndarray.tolist()</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.array_to_list(array)</code></li>
+        </td>
+        <td>
+          Converts the array to a list. If the array is a 1D array, a single
+          list of values is returned. If it is a 2D array, then a list of
+          lists is returned, each list representing a row. Each value will
+          be returned either as a floating point number, or as a two-tuple of
+          floats if the value is complex.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>ndarray[index] = value</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.array_set(array,index,value)</code></li>
+        </td>
+        <td>
+          Used to set a value at a particular index or set of indices to a
+          specific value. The specifics of the acceptable indices is documented
+          below.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = array_1 + array_2</code></li>
+            <li><code>new_array = numpy.add(array_1,array_2)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.add_array(array_1, array_2)</code></li>
+        </td>
+        <td>
+          Adds the two arrays element-wise. The two arrays must share the same
+          shape in order to be added in this way.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.shape(array)</code></li>
+            <li><code>array.shape()</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.shape(array)</code></li>
+        </td>
+        <td>
+          Returns the shape of the array as a tuple. If a 2D array is given,
+          the tuple is reported as (row count, column count). If a 1D array is
+          given, the tuple is reported as (element count,)
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.zeros(shape)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.zeros(shape)</code></li>
+        </td>
+        <td>
+          Creates an array of zeros of the provided shape. The shape must be
+          a tuple containing either 2 values or 1 value, as would be reported
+          by the <code>shape()</code> function call.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = array_1 - array_2</code></li>
+            <li><code>new_array = numpy.subtract(array_1,array_2)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.subtract_array(array_1, array_2)</code></li>
+        </td>
+        <td>
+          Subtracts two arrays element-wise. The two arrays must have the same
+          shape in order to be subtracted in this way.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = array_1 @ array_2</code></li>
+            <li><code>new_array = numpy.matmul(array_1, array_2)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.matmul(array_1, array_2)</code></li>
+        </td>
+        <td>
+          Performs matrix multiplication of the two given arrays. For array_1
+          dimensions (mxn) and array_2 dimensions (nxk), the output array has
+          dimensions (mxk). array_1 is a 1D array, it is treated as a (1xn)
+          array. If array_2 is a 1D array, it is treated as a (nx1) array.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = factor*array</code></li>
+            <li><code>new_array = numpy.(factor,array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.scale(array, factor)</code></li>
+        </td>
+        <td>
+          Multiplies every element of the array by the provided factor. Note
+          that the factor can be a numeric value, or a two-tuple representing
+          a complex number.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.transpose(array)</code></li>
+            <li><code>array.T</code></li>
+        </td>
+        <td>
+          <ul style='list-style-type:none; padding:0; margin:0'>
+          <li><code>linalg.transpose(array, should_conjugate=False)</code></li>
+        </td>
+          Returns a new array with the transpose of the original array. If the
+          input array is 1D, then a 2D array with a single row is returned. If
+          the parameter <code>should_conjugate=True</code>, then all of the
+          elements will also be turned into their complex conjugate.
+        <td>
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.copy(array)</code></li>
+            <li><code>numpy.array(array, copy=True)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.copy(array)</code></li>
+        </td>
+        <td>
+          Returns a deep copy of the provided array. Note that this libraries
+          <code>array()</code> function does not accept array types as input
+          like NumPy does, and instead one should use <code>copy</code> to
+          create array copies.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.reshape(array, new_shape)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.reshape(array, new_shape)</code></li>
+        </td>
+        <td>
+          Reshapes the provided array into the new shape, if the new shape
+          is attainable. The new shape can be an integer to specify a 1D array
+          or else must be a tuple with the new desired shape. A negative value
+          can be passed for either the row or column size to indicate that that
+          index should be whatever shape is required for the other provided
+          parameter.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.take(array, index)</code></li>
+            <li><code>array[index]</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.get(array, index)</code></li>
+        </td>
+        <td>
+          This function gets the value at a provided index from the array. The
+          index can refer to one or many elements, returing a sub-array if
+          multiple elements are referred to. This is further documented below.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.vstack(tuple_of_arrays)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.vstack(array_top, array_bottom)</code></li>
+        </td>
+        <td>
+          Stacks the two arrays row-wise. The two arrays must have the same
+          number of columns, or elements if they are 1D arrays. 1D arrays
+          are treated as (nx1) arrays, so it is advised to reshape them to
+          a desired 2D array before stacking.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.hstack(tuple_of_arrays)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.hstack(array_left, array_right)</code></li>
+        </td>
+        <td>
+          Stacks the two arrays column-wise. The two arrays must have the
+          same number of rows. 1D arrays are treated as (nx1) arrays, so
+          it is advised to reshape them to the desired 2D array before
+          stacking.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.inv(matrix)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.inv(matrix)</code></li>
+        </td>
+        <td>
+          Computes the matrix inverse, if it exists. This is done using row
+          operations on the augmented matrix. If the matrix inverse does not
+          exist, the return value will not be populated.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.qr(matrix_A)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.qr_factorization(matrix_A)</code></li>
+        </td>
+        <td>
+          Computes the QR factorization of the matrix A such that A=QR.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.eig(matrix_A)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.eig(matrix_A)</code></li>
+        </td>
+        <td>
+          Computes the eigen values and eigen vectors of the matrix A. The
+          eigenvalues are returned as a list of floats, or list of tuples if
+          the values are complex. The eigen vectors are returned as a matrix,
+          with each column containing an eigen vector.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.svd(matrix_A)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.svd(matrix_A)</code></li>
+        </td>
+        <td>
+          Computes the singular value decomposition of the matrix A such that
+          A=USV_T. For matrix A of shape (mxn), U has shape (mxr), S has shape
+          (rxr) and V_T has shape (rxn), where r is the number of non-zero
+          singular values of the matrix A.
+          Note that NumPy returns U and V the same way, but returns S as
+          a 1D array, while we return the 2D array with singular values
+          along the diagonal.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.where(condition, [x, y, ])</code></li>
+            <li><code>numpy.where(x < 5)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.find(array, value, condition, tolerance)</code></li>
+        </td>
+        <td>
+          Note this is another one where the Asp version differs quite
+          significantly. NumPy's where function returns elements from
+          the array based on the condition. The Asp version returns the
+          indices where the condition is true. Additionally, this function is
+          restricted to the conditions provided by two character strings 'lt',
+          'gt', 'eq', 'ne', 'le', 'ge' for less than, greater than, equal to,
+          not equal to, less than or equal to, and greater than or equal to.
+          All values of the array are compared to the <code>value</code>
+          according to the condition given. A tolerance for equality must be
+          provided for all calls to this function.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.norm(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.norm(array)</code></li>
+        </td>
+        <td>
+          This computes the norm of the provided array.
+          Note that the asp norm function only calculates the L2 (or
+          Frobenius) norm, while NumPy lets you select the norm order.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.trace(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.trace(array)</code></li>
+        </td>
+        <td>
+          Computes the trace (sum of diagonal elements) of the given array.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.dot(vector_a, vector_b)</code></li>
+            <li><code>value = vector_a @ vector_b</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.dot(vector_a, vector_b)</code></li>
+        </td>
+        <td>
+          This computes the dot product of the two vectors, returning a float
+          or two tuple in the case of a complex value.
+          Note that for Asp, this only supports 1D arrays, and for 2D arrays
+          linalg.matmul should be used instead.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>N/A</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.row_echelon_form(array)</code></li>
+        </td>
+        <td>
+          Transforms the array into row echelon form where the new matrix is
+          upper triangular. This also computes the determinant of the array in
+          the process and returns this value as well.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.solve(matrix_A, vector_b)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.solve_linear(matrix_A, vector_b)</code></li>
+        </td>
+        <td>
+          Solves the linear system of equations given by Ax = b, if the
+          solution exists.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.linalg.lstsq(matrix_A, vector_b)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.solve_lstsq(matrix_A, vector_b)</code></li>
+        </td>
+          Computes the least squares solution to the system of equations
+          Ax = b. If A is invertible, this solution is the exact solution
+          to the linear equation.
+        <td>
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>numpy.cross(vector_a, vector_b)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.cross(vector_a, vector_b)</code></li>
+        </td>
+        <td>
+          Computes the cross product of two vectors. Only 1D arrays
+          are supported for this computation.
+        </td>
+      </tr>
+    </table>
+
+    <h4>Declaring Arrays Using Lists</h4>
+
+    <p>
+      Arrays can be created using either a list or a range, and can be either
+      1D or 2D. When declaring them using lists, internal lists can be used to
+      represent rows of a matrix. Values can be passed as any numeric value
+      including floats, integers, or booleans. Regardless of the input type,
+      it will be converted into a double precision number internally.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_1D_array = linalg.array([1,2,3,4])
+my_2D_array = linalg.array([[1,2],[3,4]])
+    </blockquote>
+
+    <p>
+      Additionally, as mentioned above, the library supports complex numbers.
+      Since Asp does not support complex numbers out of the box, arrays can be
+      assigned complex valued entries by using a tuple of numeric values, where
+      the first element of the tuple represents the real portion of the complex
+      number and the second element represents the imaginary portion.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array([[(1,1),2],[3,4]])
+    </blockquote>
+
+    <h4>Declaring Arrays Using Ranges</h4>
+
+    <p>
+      The other way to declare arrays is using ranges. This is analogous to the
+      NumPy <code>arange()</code> function. Ranges
+      can be used as the sole argument to the <code>linalg.array()</code>
+      function, or as elements within a list to define the rows of an array.
+      Note that when using ranges in this way, the number of elements in the
+      range must be the same as the number of elements for every row. If the
+      range is the sole element, then a 1D array will be returned. Note that
+      ranges in Asp only support integer steps, so if decimal values are
+      desired, the user must declare the array using integer values and then
+      use <code>linalg.scale()</code> to get the decimal values.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array(0..5)
+my_array = linalg.array([ ..5, 5..10])
+my_array = linalg.array([[1,2],0..4:3])
+    </blockquote>
+
+    <h4>Using <code>array_to_list</code></h4>
+
+    <p>
+      Arrays are stored using AspAppPointerObjects, making the contents of the
+      array inaccessible to the calling scripts directly. If you attempt to
+      directly print an array object, it will simply show an asp pointer. In
+      order to access the array elements, scripts may use the <code>asp_get()
+      </code> function, however this can be tedious for getting entire arrays.
+      Instead
+    </p>
+
+    <h4>Setting Array Elements</h4>
+
+    <p>
+      The <code>array_set</code> function is available to set the values of an
+      array. The value can be any numeric, or a 2-tuple of numeric values to
+      represent a complex number. The index can be a tuple, list, range, or
+      integer.
+    </p>
+    
+    <h5>Integer Indices</h5>
+
+    <p>
+      This is the most simple index possible, and indexes into an array at the
+      given integer index. If the array in question is a 1D array, the single
+      element at that index will be set to the provided value. If the aray is
+      2D, then every element in the corresponding row will be set to the value.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array([1,2,3,4])
+#set the first element of the array to 7
+linalg.array_set(my_array,0,7)
+    </blockquote>
+
+    <h5>Range Indices</h5>
+
+    <p>
+      Ranges can also be used as an index into the arrays. Script writers
+      should be careful not to let the end of a bounded array exceed the size
+      of the array. Each value of the range is treated as an integer index,
+      setting a single value in the case of a 1D array or an entire row in the
+      case of a 2D array. Unbounded ranges can be used to indicate that all
+      values to the maximum size of the array should be set.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array([1,2,3,4])
+#set all elements from index 2 onward to the value 7
+linalg.array_set(my_array,2..,7)
+    </blockquote>
+
+    <h5>Tuple Indices</h5>
+
+    <p>
+      Tuples can only be used as indices for 2D arrays, and refer to a
+      specific (row,column) index into the array. The value at that index will
+      be set to the provided value. Additionally, instead of an integer
+      row or column value, either or both can be lists of integers or ranges.
+      If an integer is specified for one of the two indices, the all elements
+      in that row or col with the coordinates specified by the range or list 
+      will be set. If both elements are lists or ranges, they must be of the
+      same length and will be treated as a set of (row,column) indices. ie. the
+      index <code>([1,2],[1,2])</code> corresponds to two cells, (1,1) and
+      (2,2). Tuples can be used to set all values of a column by providing
+      an unbounded range as the row index, and a specific column index:
+      <code>(0..,3)</code> would set every value in the fourth column.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array([[1,2],[3,4]])
+#Replace the value 2 with the value 7
+linalg.array_set(my_array,(0,1),7)
+    </blockquote>
+
+    <h5>List Indices</h5>
+
+    <p>
+      If a list is passed as the index, each element must be an integer or a
+      two-tuple of integers specifying a row-column index. This will iterate
+      through the list and set all the values specified by the indices.
+    </p>
+
+    <blockquote><pre>
+import linalg
+my_array = linalg.array([[1,2],[3,4]])
+#Replace the values 2 and 3 with the value 7
+linalg.array_set(my_array,[(0,1),(1,0)],7)
+    </blockquote>
+
+
+    <h4>Retrieving Array Elements</h4>
+
+    <p>
+      To get elements from the array, the function <code>get</code> is
+      used. The index here works in the same manner as for setting array
+      elements. If a single index is referred to, and the value only contains
+      a real component then a float will be returned. If the value at the index
+      is complex, a two-tuple will be returned. If the index refers to more than
+      one value, then new array containing the listed elements will be returned.
+      The only difference from the set function, is that get does not support
+      lists of tuples, as the resulting array shape would not be well defined.
+    </p>
+
+    <h4>Returned Arrays</h4>
+
+    <p>
+      All functions, with the exception of <code>array_set</code> operate on a
+      newly allocated array. <code>array_set</code> operates in place, changing
+      the values of the argument array, however all other functions will create
+      a new array to return values in.
+    </p>
+
+    <h3>Library Internals</h3>
+
+    <h4>Memory Use</h4>
+
+    <p>
+      To support arbitrarily sized arrays, memory is allocated to the heap
+      using malloc, with the deconstructor calling free. However, as repeated
+      malloc/free calls on embedded systems is typically avoided, these have
+      been broken out into their own lib-linalg-malloc source and header files.
+      Should an application program desire, they can simply modify the
+      functions <code>mymalloc</code> and <code>myfree</code> to use a custom
+      memory management routine. All of the other code uses these wrappers, so
+      no other code changes should be needed to modify the behaviour.
+    </p>
+
+    <h4>Algorithms</h4>
+
+    <p>
+      The algorithms were chosen for their reliability for generic matrices,
+      avoiding requirements for symmetry or special properties and recursion.
+      It is entirely possible (probable), that some more efficient algorithms
+      exist, however the benefits of more efficient algorithms are likely to
+      only be realized for very large matrices. Since most matrices in robotics
+      applications stay within the order of magnitude of ~10x10, this was
+      deemed less important than having general, and easy to debug algorithms.
+      That being said, if improvements can be made, I encourage you to do so!
+    </p>
+
+    <hr>
+
+    <p>
+    Copyright (c) 2026 Canadensys Aerospace Corporation
+    </p>
+
+  </body>
+
+</html>
