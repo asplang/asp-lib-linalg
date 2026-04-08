@@ -3029,6 +3029,7 @@ ASP_LIB_API AspRunResult AspLib_dot
     (AspEngine *engine,
      AspDataEntry *vector_a,
      AspDataEntry *vector_b,
+     AspDataEntry *conjugate_bool,
      AspDataEntry **return_value)
 {
     /* Check that inputs are arrays. */
@@ -3037,6 +3038,7 @@ ASP_LIB_API AspRunResult AspLib_dot
         return AspRunResult_UnexpectedType;
     }
 
+    bool should_conjugate = false;
     int16_t appType_vector_a = 0;
     int16_t appType_vector_b = 0;
     asp_array_t *linalg_vector_a = NULL;
@@ -3049,9 +3051,14 @@ ASP_LIB_API AspRunResult AspLib_dot
         return AspRunResult_UnexpectedType;
     }
 
+    //Optional argument to specify whether or not to conjugate the reslut
+    if (AspIsBoolean(conjugate_bool))
+    {
+        should_conjugate = AspIsTrue(engine, conjugate_bool);
+    }
 
     complex_t dot_product = {0.0f, 0.0f};
-    if (!asp_array_dot(linalg_vector_a, linalg_vector_b, &dot_product))
+    if (!asp_array_dot(linalg_vector_a, linalg_vector_b, should_conjugate, &dot_product))
     {
         return AspRunResult_Application;
     }

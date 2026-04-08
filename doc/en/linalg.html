@@ -454,13 +454,17 @@
         </td>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>linalg.dot(vector_a, vector_b)</code></li>
+            <li><code>linalg.dot(vector_a, vector_b, should_conjugate=False)</code></li>
         </td>
         <td>
           This computes the dot product of the two vectors, returning a float
           or two tuple in the case of a complex value.
           Note that for Asp, this only supports 1D arrays, and for 2D arrays
           linalg.matmul should be used instead.
+          Also note, that while NumPy provides the separate "vdot" to compute
+          inner products (where the complex values of one of the two arrays
+          are conjugated), we instead provide an optional argument to conjugate
+          the first array before the multiplication.
         </td>
       </tr>
       <tr>

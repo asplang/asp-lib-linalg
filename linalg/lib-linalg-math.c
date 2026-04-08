@@ -923,7 +923,7 @@ bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv)
     return true;
 }
 
-bool asp_array_dot(const asp_array_t *vector_a, const asp_array_t *vector_b, complex_t *dot_product)
+bool asp_array_dot(const asp_array_t *vector_a, const asp_array_t *vector_b, bool conjugate, complex_t *dot_product)
 {
     /* Dot product only defined for 1D input vectors of the same length. Else, use matmul. */
     if (vector_a == NULL || vector_b == NULL || dot_product == NULL ||
@@ -937,7 +937,14 @@ bool asp_array_dot(const asp_array_t *vector_a, const asp_array_t *vector_b, com
     dot_product->imaginary = 0.0f;
     for (int index = 0; index < vector_a->row_count; index++)
     {
-        *dot_product = complex_add(*dot_product, complex_multiply(complex_conjugate(vector_a->data[index]), vector_b->data[index]));
+        if (conjugate)
+        {
+            *dot_product = complex_add(*dot_product, complex_multiply(complex_conjugate(vector_a->data[index]), vector_b->data[index]));
+        }
+        else
+        {
+            *dot_product = complex_add(*dot_product, complex_multiply(vector_a->data[index], vector_b->data[index]));
+        }
     }
 
     return true;

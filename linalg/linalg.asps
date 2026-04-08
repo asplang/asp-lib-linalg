@@ -42,7 +42,7 @@ def find(array, value, condition, tolerance) = AspLib_find
 #returns a float or complex
 def norm(array) = AspLib_norm
 def trace(array) = AspLib_trace
-def dot(vector_a, vector_b) = AspLib_dot
+def dot(vector_a, vector_b, should_conjugate=False) = AspLib_dot
 
 #returns a tuple containing the row_echelon_form array, as well as the computed determinant of the array
 def row_echelon_form(array) = AspLib_row_echelon_form

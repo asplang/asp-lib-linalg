@@ -112,7 +112,7 @@ bool asp_solve_linear(const asp_array_t *matrix_A, const asp_array_t *vector_b, 
 /*
  *
  */
-bool asp_array_dot(const asp_array_t *vector_a, const asp_array_t *vector_b, complex_t *dot_product);
+bool asp_array_dot(const asp_array_t *vector_a, const asp_array_t *vector_b, bool conjugate, complex_t *dot_product);
 
 /*
  *
