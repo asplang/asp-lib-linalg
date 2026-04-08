@@ -392,7 +392,7 @@
           singular values of the matrix A.
           Note that NumPy returns U and V the same way, but returns S as
           a 1D array, while we return the 2D array with singular values
-          along the diagonal.
+          along the diagonal.*
         </td>
       </tr>
       <tr>
@@ -508,7 +508,10 @@
         <td>
           Computes the least squares solution to the system of equations
           Ax = b. If A is invertible, this solution is the exact solution
-          to the linear equation.
+          to the linear equation. This function only returns the result,
+          not the residuals, rank, and singular values like NumPy does.
+          This more limited return was chosen to limit the computations
+          required.
         </td>
       </tr>
       <tr>
@@ -526,6 +529,15 @@
         </td>
       </tr>
     </table>
+    <section style="font-size: 10px;">
+    <p>
+      *The U and V matrices produced are only equivalent up to a unitary phase
+      shift. In testing, these have been observed to be different from NumPy
+      by a phase shift, but equivalent to Wolfram Alpha, likely due to
+      algorithmic differences. However, as a basis, the vectors contained in U
+      and V are equivalent regardless.
+    </p>
+    </section>
 
     <h4>Declaring Arrays Using Lists</h4>
 

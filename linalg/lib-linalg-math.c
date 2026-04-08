@@ -1117,7 +1117,7 @@ bool qr_factorization(const asp_array_t *matrix_A, asp_array_t **matrix_Q, asp_a
                 complex_t scaling_factor = {0.0f, 0.0f};
                 for (int row = 0; row < matrix_A->row_count; row++)
                 {
-                    scaling_factor = complex_add(scaling_factor,complex_multiply(A_i[row],(*matrix_Q)->data[(row * (*matrix_Q)->column_count) + previous_column]));
+                    scaling_factor = complex_add(scaling_factor,complex_multiply(A_i[row],complex_conjugate((*matrix_Q)->data[(row * (*matrix_Q)->column_count) + previous_column])));
                 }
 
                 /* Subtract the scaled column from the current u_i */
@@ -1295,6 +1295,13 @@ bool compute_eigen_values(const asp_array_t *matrix_A, complex_t *eigen_values, 
             if (complex_magnitude(total_sum) >= EIG_QR_ROW_THRESHOLD)
             {
                 /* If the sum of the below-diagonal elements is too large, perform another iteration. */
+                within_tolerance = false;
+            }
+            if (complex_magnitude(matrix_A_updated->data[(row*matrix_A_updated->column_count) + row - 1]) >= EIG_QR_ROW_THRESHOLD &&
+                i < 3*matrix_A_updated->row_count)
+            {
+                /* If there's an off diagonal element, this may correspond to a complex value, but it might also just require us to iterate more times.
+                   rather than compute this every time, we'll run a minimum number of iterations to accept complex values*/
                 within_tolerance = false;
             }
             if (row >= 2 &&
@@ -1606,7 +1613,6 @@ bool singular_value_decomposition(const asp_array_t *matrix_A, asp_array_t **mat
         }
         return false;
     }
-
 
     //Step 3: Construct the diagonal matrix S by placing singular values in descending order along its diagonal. Compute its inverse S^-1
     // First, we order the eigenvalues in their proper order and determine how many non-zero eigenvalues there are.
