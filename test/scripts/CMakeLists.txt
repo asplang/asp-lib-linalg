@@ -5,7 +5,10 @@
 cmake_minimum_required(VERSION 3.5)
 
 set(tests
-    linalg-test1
+    linalg-test-array
+    linalg-test-indexing
+    linalg-test-basicmath
+    linalg-test-math
     )
 
 set(REGRESSION_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/regression-data"
