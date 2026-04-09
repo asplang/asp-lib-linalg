@@ -5,6 +5,7 @@
 #include <string.h>
 #include "lib-linalg-math.h"
 #include "lib-linalg-malloc.h"
+#include "lib-linalg-debug.h"
 
 #define MAX_INT(a, b) ((a) > (b) ? (a) : (b))
 
@@ -503,6 +504,11 @@ bool asp_array_to_row_echelon(const asp_array_t *array, asp_array_t **row_echelo
     /* For every column, we want to make sure that the corresponding row has a value of {1.0f, 0.0f}, and every row beneath that one is a {0.0f, 0.0f} */
     for (int column = 0; column < array->column_count; column++)
     {
+        if (column >= array->row_count)
+        {
+            /* This is a non-square matrix with more columns than rows, we end here. */
+            break;
+        }
         /* Find a row with a non-zero element in this column. */
         int non_zero_row = -1;
         for (int row = column; row < array->row_count; row++)
@@ -597,6 +603,11 @@ bool asp_array_to_reduced_row_echelon(const asp_array_t *array, asp_array_t **ro
         /* For every column on the right of the diagonal, except for the last column. */
         for (int column = row+1; column < array->column_count - 1; column++)
         {
+            if (column >= array->row_count)
+            {
+                /* This is a non-square matrix with more columns than rows. We should break out and not process all of the columns on the right.*/
+                break;
+            }
             complex_t element_to_remove = (*row_echelon_array)->data[(row*array->column_count) + column];
             /* If this element is not zero. */
             if (complex_magnitude(element_to_remove) > FLOAT_ZERO_THRESHOLD)
@@ -641,7 +652,7 @@ bool asp_solve_linear(const asp_array_t *matrix_A, const asp_array_t *vector_b, 
         return false;
     }
 
-    asp_array_t *augmented_matrix = (asp_array_t *)mymalloc(sizeof(asp_array_t) + (matrix_A->column_count+1)*(matrix_A->column_count+1)*sizeof(complex_t));
+    asp_array_t *augmented_matrix = (asp_array_t *)mymalloc(sizeof(asp_array_t) + (matrix_A->row_count+1)*(matrix_A->column_count+1)*sizeof(complex_t));
     if (augmented_matrix == NULL)
     {
         return false;
@@ -824,7 +835,7 @@ bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv)
     }
 
     /* We want to make an augmented matrix, which we can then compute the row-echelon form of. If the main matrix can then be brought to Identity, then it is invertible. Else it is not. */
-    asp_array_t *augmented_matrix = (asp_array_t *)mymalloc(sizeof(asp_array_t) + matrix_A->column_count*(2*matrix_A->column_count)*sizeof(complex_t));
+    asp_array_t *augmented_matrix = (asp_array_t *)mymalloc(sizeof(asp_array_t) + matrix_A->row_count*(2*matrix_A->column_count)*sizeof(complex_t));
     if (augmented_matrix == NULL)
     {
         return false;
@@ -874,10 +885,11 @@ bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv)
     for (int row = 0; row < row_echelon_array->row_count; row++)
     {
         /* Check if the leading value is a 1. If not, the inverse does not exist. */
-        if (row_echelon_array->data[(row*row_echelon_array->column_count) + row].real - 1.0f > FLOAT_ZERO_THRESHOLD ||
-            row_echelon_array->data[(row*row_echelon_array->column_count) + row].imaginary > FLOAT_ZERO_THRESHOLD)
+        if (abs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].real - 1.0f) > FLOAT_ZERO_THRESHOLD ||
+            abs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].imaginary) > FLOAT_ZERO_THRESHOLD)
         {
             /* The row echelon form does not go to identity, and so the matrix inverse does not exist. Don't error, just return Null. */
+            myfree(row_echelon_array);
             return true;
         }
         for (int col = row+1; col < matrix_A->column_count; col++)
@@ -1687,7 +1699,7 @@ bool singular_value_decomposition(const asp_array_t *matrix_A, asp_array_t **mat
 
     /* compute s_inverse from matrix_S */
     asp_array_t *matrix_S_inv = NULL;
-    if (!asp_array_inverse((*matrix_S), &matrix_S_inv))
+    if (!asp_array_inverse((*matrix_S), &matrix_S_inv) || matrix_S_inv == NULL)
     {
         if (a_T != NULL)
         {

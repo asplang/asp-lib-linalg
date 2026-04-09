@@ -8,8 +8,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include <stdio.h>
-
 #include "lib-linalg-math.h"
 #include "lib-linalg-malloc.h"
 

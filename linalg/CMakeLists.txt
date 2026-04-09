@@ -20,6 +20,7 @@ add_library(asp-linalg
     lib-linalg.c
     lib-linalg-math.c
     lib-linalg-malloc.c
+    lib-linalg-debug.c
     )
 
 if(ENABLE_DEBUG)

@@ -507,6 +507,8 @@ int main(int argc, char **argv)
              AspLowFreeCount(&engine), AspMaxDataSize(&engine));
     }
 
+    AspReset(&engine);
+
     CloseFiles(openedFiles);
 
     return runResult == AspRunResult_Complete ? 0 : 2;

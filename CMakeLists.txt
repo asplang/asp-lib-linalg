@@ -25,6 +25,10 @@ option(ENABLE_DEBUG
     "Enable/disable debug output"
     FALSE)
 
+option(ENABLE_LINALG_DEBUG
+    "Enable/disable linear algebra debug functions"
+    FALSE)
+
 if(WIN32)
     set(PATH_NAME_SEPARATOR [[;]])
     set(C_COMMAND_OPTION_PREFIXES [["-/"]])
@@ -35,6 +39,10 @@ endif()
 
 if(ENABLE_DEBUG)
     add_definitions(-DASP_DEBUG)
+endif()
+
+if(ENABLE_LINALG_DEBUG)
+    add_definitions(-DASP_LINALG_DEBUG)
 endif()
 
 include_directories(
