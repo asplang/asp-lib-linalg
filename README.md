@@ -9,7 +9,7 @@ where PREFIX is e.g., /usr or /usr/local, etc.
 ## More information
 
 - Web site: https://www.asplang.org/
-- E-mail: asplang@proton.me
+- E-mail: johnathanzimmermann@gmail.com
 - Source respositories:
   - https://bitbucket.org/asplang/ (development)
   - https://github.com/asplang/ (stable)
