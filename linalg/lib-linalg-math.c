@@ -73,6 +73,163 @@ complex_t complex_sqrt(complex_t base)
     return return_value;
 }
 
+complex_t complex_exp(complex_t base, complex_t exponent)
+{
+    /* (a + bi)^(c+di) = e^((c+di)*ln(a+bi))
+       e^(a+bi) = (e^a)*(cos(b) + i*sin(b))
+     */
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_log(bool natural, complex_t base, complex_t val)
+{
+    /* note that a+bi = r*e^(iT) in polar form
+      log_(a + bi)_(c + di) = ln(c + di)/ln(a + bi)
+      ln(a + bi) = ln(r*e^(iT))
+                 = ln(r) + ln(e^iT)
+                 = ln(r) + i*T
+      if a == 0
+          ln(bi) = (pi/2)*i + ln(b)
+      if (mag(val) == 0)
+          undefined
+      ln(-a) = ln(a*e^(i*pi)) = ln(a) + pi*i
+     */
+    complex_t return_value = {0.0f, 0.0f};
+    if (complex_magnitude(val) < FLOAT_ZERO_THRESHOLD)
+    {
+        /* If the value is zero, this goes to negative infinity. */
+        return_value.real = -INFINITY;
+        return return_value;
+    }
+
+    if (natural)
+    {
+        /* Ignore the base, use e as the base. */
+        if (fabs(val.real) < FLOAT_ZERO_THRESHOLD)
+        {
+            /* Log of a purely imaginary number. */
+        }
+        double r = complex_magnitude(val);
+        double theta = atan(val.imaginary/val.real);
+        if (val.real < 0)
+        { //in quadrant 2/3, add pi to value
+            theta = theta + M_PI;
+        }
+        return_value.real = log(r);
+        return_value.imaginary = theta;
+    }
+    else //Use the provided base value
+    {
+        if (complex_magnitude(base) < FLOAT_ZERO_THRESHOLD || fabs(complex_magnitude(base) - 1) < FLOAT_ZERO_THRESHOLD)
+        {
+            /* The base cannot be 0 or 1*/
+            return_value.real = NAN;
+            return_value.imaginary = NAN;
+            return return_value;
+        }
+        complex_t numerator = {0.0f, 0.0f};
+        complex_t denominator = {0.0f, 0.0f};
+        double r_num = complex_magnitude(val);
+        double theta_num = atan(val.imaginary/val.real);
+        double r_denom = complex_magnitude(base);
+        double theta_denom = atan(base.imaginary/base.real);
+        if (val.real < 0)
+        { //in quadrant 2/3, add pi to value
+            theta_num = theta_num + M_PI;
+        }
+        if (base.real < 0)
+        { //in quadrant 2/3, add pi to value
+            theta_denom = theta_denom + M_PI;
+        }
+        numerator.real = log(r_num);
+        numerator.imaginary = theta_num;
+        denominator.real = log(r_denom);
+        denominator.imaginary = theta_denom;
+        return_value = complex_divide(numerator,denominator);
+    }
+
+    return return_value;
+}
+
+complex_t complex_sin(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_cos(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_tan(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_asin(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_acos(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_atan(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_atan2(complex_t y, complex_t x)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_cosh(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_sinh(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_tanh(complex_t theta)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_acosh(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_asinh(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
+complex_t complex_atanh(complex_t val)
+{
+    complex_t return_value = {0.0f, 0.0f};
+    return return_value;
+}
+
 bool asp_array_add(const asp_array_t *addend_1, const asp_array_t *addend_2, asp_array_t **sum)
 {
     /* Check that the arrays are not zero length, and that they have the same shape */
@@ -885,8 +1042,8 @@ bool asp_array_inverse(const asp_array_t *matrix_A, asp_array_t **matrix_inv)
     for (int row = 0; row < row_echelon_array->row_count; row++)
     {
         /* Check if the leading value is a 1. If not, the inverse does not exist. */
-        if (abs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].real - 1.0f) > FLOAT_ZERO_THRESHOLD ||
-            abs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].imaginary) > FLOAT_ZERO_THRESHOLD)
+        if (fabs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].real - 1.0f) > FLOAT_ZERO_THRESHOLD ||
+            fabs(row_echelon_array->data[(row*row_echelon_array->column_count) + row].imaginary) > FLOAT_ZERO_THRESHOLD)
         {
             /* The row echelon form does not go to identity, and so the matrix inverse does not exist. Don't error, just return Null. */
             myfree(row_echelon_array);

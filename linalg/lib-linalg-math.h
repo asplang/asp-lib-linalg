@@ -63,6 +63,91 @@ double complex_magnitude(complex_t base);
 /*
  *
  */
+complex_t complex_sqrt(complex_t base);
+
+/*
+ *
+ */
+complex_t complex_exp(complex_t base, complex_t exponent);
+
+/*
+ *
+ */
+complex_t complex_pow(complex_t base, complex_t power);
+
+/*
+ *
+ */
+complex_t complex_log(bool natural, complex_t base, complex_t val);
+
+/*
+ *
+ */
+complex_t complex_sin(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_cos(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_tan(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_asin(complex_t val);
+
+/*
+ *
+ */
+complex_t complex_acos(complex_t val);
+
+/*
+ *
+ */
+complex_t complex_atan(complex_t val);
+
+/*
+ *
+ */
+complex_t complex_atan2(complex_t y, complex_t x);
+
+/*
+ *
+ */
+complex_t complex_cosh(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_sinh(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_tanh(complex_t theta);
+
+/*
+ *
+ */
+complex_t complex_acosh(complex_t val);
+
+/*
+ *
+ */
+complex_t complex_asinh(complex_t val);
+
+/*
+ *
+ */
+complex_t complex_atanh(complex_t val);
+
+/*
+ *
+ */
 bool asp_array_add(const asp_array_t *addend_1, const asp_array_t *addend_2, asp_array_t **sum);
 
 /*
