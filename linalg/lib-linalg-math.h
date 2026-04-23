@@ -68,7 +68,7 @@ complex_t complex_sqrt(complex_t base);
 /*
  *
  */
-complex_t complex_exp(complex_t base, complex_t exponent);
+complex_t complex_exp(bool natural, complex_t base, complex_t exponent);
 
 /*
  *
@@ -109,11 +109,6 @@ complex_t complex_acos(complex_t val);
  *
  */
 complex_t complex_atan(complex_t val);
-
-/*
- *
- */
-complex_t complex_atan2(complex_t y, complex_t x);
 
 /*
  *

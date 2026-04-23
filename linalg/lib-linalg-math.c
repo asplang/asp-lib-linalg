@@ -73,12 +73,41 @@ complex_t complex_sqrt(complex_t base)
     return return_value;
 }
 
-complex_t complex_exp(complex_t base, complex_t exponent)
+complex_t complex_exp(bool natural, complex_t base, complex_t exponent)
 {
     /* (a + bi)^(c+di) = e^((c+di)*ln(a+bi))
        e^(a+bi) = (e^a)*(cos(b) + i*sin(b))
      */
     complex_t return_value = {0.0f, 0.0f};
+    if (complex_magnitude(exponent) < FLOAT_ZERO_THRESHOLD)
+    {
+        /* If the exponent is 0, the answer is 1+0i */
+        return_value.real = 1.0f;
+        return return_value;
+    }
+
+    if (natural)
+    {
+        /* Ignore the base, solve for e^exponent. */
+        return_value.real = exp(exponent.real)*cos(exponent.imaginary);
+        return_value.imaginary = exp(exponent.real)*sin(exponent.imaginary);
+    }
+    else
+    {
+        if (complex_magnitude(base) < FLOAT_ZERO_THRESHOLD)
+        {
+            /* If the base is zero, the answer is zero */
+            return_value.real = 0.0f;
+            return_value.imaginary = 0.0f;
+            return return_value;
+        }
+        complex_t log_base = {0.0f, 0.0f};
+        complex_t combined_exponent = complex_log(true, log_base, base);
+        combined_exponent = complex_multiply(exponent,combined_exponent);
+        return_value.real = exp(exponent.real)*cos(exponent.imaginary);
+        return_value.imaginary = exp(exponent.real)*sin(exponent.imaginary);
+    }
+
     return return_value;
 }
 
@@ -154,79 +183,191 @@ complex_t complex_log(bool natural, complex_t base, complex_t val)
 
 complex_t complex_sin(complex_t theta)
 {
+    /* From sin(x) = e^(ix) - e^(-ix)/2i
+       And angle addition formulas
+       We get sin(a + bi) = sin(a)cosh(b) + i*cos(a)sinh(b)
+    */
     complex_t return_value = {0.0f, 0.0f};
+    return_value.real = sin(theta.real)*cosh(theta.imaginary);
+    return_value.imaginary = cos(theta.real)*sinh(theta.imaginary);
     return return_value;
 }
 
 complex_t complex_cos(complex_t theta)
 {
+    /* From cin(x) = e^(ix) + e^(-ix)/2i
+       And angle addition formulas
+       We get cos(a + bi) = cos(a)cosh(b) - i*sin(a)sinh(b)
+    */
     complex_t return_value = {0.0f, 0.0f};
+    return_value.real = cos(theta.real)*cosh(theta.imaginary);
+    return_value.imaginary = -1.0f*sin(theta.real)*sinh(theta.imaginary);
     return return_value;
 }
 
 complex_t complex_tan(complex_t theta)
 {
+    /*
+      Simply use that tan(theta) = sin(theta)/cos(theta).
+      if cos(theta) is too small, we return infinity or negative infinity.
+    */
     complex_t return_value = {0.0f, 0.0f};
+    complex_t cos_theta = complex_cos(theta);
+    complex_t sin_theta = complex_sin(theta);
+    if (complex_magnitude(cos_theta) < FLOAT_ZERO_THRESHOLD)
+    {
+        return_value.real = INFINITY;
+        return_value.imaginary = INFINITY;
+        if ((cos_theta.real < 0 && sin_theta.real > 0) || (cos_theta.real > 0 && sin_theta.real < 0))
+        {
+            return_value.real = -INFINITY;
+        }
+        if ((cos_theta.imaginary < 0 && sin_theta.imaginary > 0) || (cos_theta.imaginary > 0 && sin_theta.imaginary < 0))
+        {
+            return_value.imaginary = -INFINITY;
+        }
+    }
+    else
+    {
+        return_value = complex_divide(sin_theta,cos_theta);
+    }
+
     return return_value;
 }
 
 complex_t complex_asin(complex_t val)
 {
+    /*
+     sin^-1(x) = -i*ln(i*x +- sqrt(1-x^2))
+     */
     complex_t return_value = {0.0f, 0.0f};
+    complex_t my_i = {0.0f , 1.0f};
+    complex_t my_1 = {1.0f , 0.0f};
+    complex_t to_be_logged = complex_add(val, complex_multiply(my_i,complex_sqrt(complex_subtract(my_1,complex_multiply(val,val)))));
+    my_i.imaginary = -1.0f;
+    return_value = complex_multiply(my_i,complex_log(true,my_1,to_be_logged));
     return return_value;
 }
 
 complex_t complex_acos(complex_t val)
 {
+    /*
+     cos^-1(x) = -i*ln(x +- i*sqrt(1-x^2))
+     We will take the positive root in the logarithm
+     */
     complex_t return_value = {0.0f, 0.0f};
+    complex_t my_i = {0.0f , 1.0f};
+    complex_t my_1 = {1.0f , 0.0f};
+    complex_t to_be_logged = complex_add(val, complex_multiply(my_i,complex_sqrt(complex_subtract(my_1,complex_multiply(val,val)))));
+    my_i.imaginary = -1.0f;
+    return_value = complex_multiply(my_i,complex_log(true,my_1,to_be_logged));
     return return_value;
 }
 
 complex_t complex_atan(complex_t val)
 {
+    /*
+     tan^-1(x) = (i/2)*ln((i + x)/(i - x))
+     */
     complex_t return_value = {0.0f, 0.0f};
-    return return_value;
-}
-
-complex_t complex_atan2(complex_t y, complex_t x)
-{
-    complex_t return_value = {0.0f, 0.0f};
+    complex_t my_i = {0.0f , 1.0f};
+    complex_t my_i_2 = {0.0f , 0.5f};
+    /* Ensure that the division won't cause a divide-by-zero. */
+    complex_t to_be_logged = complex_subtract(my_i,val);
+    if (complex_magnitude(to_be_logged) < FLOAT_ZERO_THRESHOLD)
+    {
+        return_value.real = INFINITY;
+        return_value.imaginary = INFINITY;
+        return return_value;
+    }
+    to_be_logged = complex_divide(complex_add(my_i,val), to_be_logged);
+    return_value = complex_multiply(my_i_2, complex_log(true,my_i,to_be_logged));
     return return_value;
 }
 
 complex_t complex_cosh(complex_t theta)
 {
+    /*
+     cosh(a + bi) = cosh(a)*cos(b) + i*sinh(a)*sin(b)
+     */
     complex_t return_value = {0.0f, 0.0f};
+    return_value.real = cosh(theta.real)*cos(theta.imaginary);
+    return_value.imaginary = sinh(theta.real)*sin(theta.imaginary);
     return return_value;
 }
 
 complex_t complex_sinh(complex_t theta)
 {
+    /*
+     sinh(a + bi) = sinh(a)*cos(b) + i*cosh(a)*sin(b)
+     */
     complex_t return_value = {0.0f, 0.0f};
+    return_value.real = sinh(theta.real)*cos(theta.imaginary);
+    return_value.imaginary = cosh(theta.real)*sin(theta.imaginary);
     return return_value;
 }
 
 complex_t complex_tanh(complex_t theta)
 {
+    /*
+      Simply use that tanh(theta) = sinh(theta)/cosh(theta).
+      if cosh(theta) is too small, we return infinity or negative infinity.
+    */
     complex_t return_value = {0.0f, 0.0f};
+    complex_t cosh_theta = complex_cosh(theta);
+    complex_t sinh_theta = complex_sinh(theta);
+    if (complex_magnitude(cosh_theta) < FLOAT_ZERO_THRESHOLD)
+    {
+        return_value.real = INFINITY;
+        return_value.imaginary = INFINITY;
+        if ((cosh_theta.real < 0 && sinh_theta.real > 0) || (cosh_theta.real > 0 && sinh_theta.real < 0))
+        {
+            return_value.real = -INFINITY;
+        }
+        if ((cosh_theta.imaginary < 0 && sinh_theta.imaginary > 0) || (cosh_theta.imaginary > 0 && sinh_theta.imaginary < 0))
+        {
+            return_value.imaginary = -INFINITY;
+        }
+    }
+    else
+    {
+        return_value = complex_divide(sinh_theta,cosh_theta);
+    }
+
     return return_value;
 }
 
 complex_t complex_acosh(complex_t val)
 {
-    complex_t return_value = {0.0f, 0.0f};
+    /*
+     cosh^-1(x) = ln(x +- sqrt(x^2 - 1))
+     We'll use the positive root
+     */
+    complex_t my_1 = {1.0f, 0.0f};
+    complex_t return_value = complex_log(true,my_1,complex_add(val,complex_sqrt(complex_subtract(complex_multiply(val,val),my_1))));
     return return_value;
 }
 
 complex_t complex_asinh(complex_t val)
 {
-    complex_t return_value = {0.0f, 0.0f};
+    /*
+     sinh^-1(x) = ln(x +- sqrt(x^2 + 1))
+     We'll use the positive root
+     */
+    complex_t my_1 = {1.0f, 0.0f};
+    complex_t return_value = complex_log(true,my_1,complex_add(val,complex_sqrt(complex_add(complex_multiply(val,val),my_1))));
     return return_value;
 }
 
 complex_t complex_atanh(complex_t val)
 {
+    /*
+     tanh^-1(x) = (1/2)*(ln(1+x) - ln(1-x))
+     */
     complex_t return_value = {0.0f, 0.0f};
+    complex_t my_1 = {1.0f , 0.0f};
+    complex_t my_1_2 = {0.5f , 0.0f};
+    return_value = complex_multiply(my_1_2, complex_subtract(complex_log(true,my_1,complex_add(my_1,val)),complex_log(true,my_1,complex_subtract(my_1,val))));
     return return_value;
 }
 
