@@ -2092,43 +2092,195 @@ ASP_LIB_API AspRunResult AspLib_array_set
     return AspRunResult_OK;
 }
 
-ASP_LIB_API AspRunResult AspLib_add_array
+ASP_LIB_API AspRunResult AspLib_add
     (AspEngine *engine,
-     AspDataEntry *array_1,
-     AspDataEntry *array_2,
+     AspDataEntry *x,
+     AspDataEntry *y,
      AspDataEntry **return_value)
 {
-    if (!AspIsAppPointerObject(array_1) || !AspIsAppPointerObject(array_2))
+    /* Performs x + y. */
+    if (AspIsAppPointerObject(x) && AspIsAppPointerObject(y))
     {
-        return AspRunResult_UnexpectedType;
-    }
-
-    int16_t appType_array1 = 0;
-    int16_t appType_array2 = 0;
-    asp_array_t *linalg_array_1 = NULL;
-    asp_array_t *linalg_array_2 = NULL;
-    asp_array_t *array_sum = NULL;
-    if (!AspAppPointerObjectValues(engine, array_1, &appType_array1, (void **)&linalg_array_1) ||
-        !AspAppPointerObjectValues(engine, array_2, &appType_array2, (void **)&linalg_array_2) ||
-        appType_array1 != TYPE_ARRAY || appType_array2 != TYPE_ARRAY )
-    {
-        return AspRunResult_UnexpectedType;
-    }
-
-    if (!asp_array_add(linalg_array_1, linalg_array_2, &array_sum))
-    {
-        if (array_sum != NULL)
+        /* If both are arrays, process directl.
+           If the arrays are not the same shape, error.
+         */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        int16_t appTypeY = 0;
+        asp_array_t *linalg_array_y = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            !AspAppPointerObjectValues(engine, y, &appTypeY, (void **)&linalg_array_y) ||
+            appType != TYPE_ARRAY)
         {
-            myfree(array_sum);
+            return AspRunResult_UnexpectedType;
         }
-        return AspRunResult_Application;
-    }
 
-    *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_sum, linalg_destructor);
-    if (*return_value == NULL)
+        if (linalg_array->row_count <= 0 ||
+            linalg_array->row_count != linalg_array_y->row_count ||
+            linalg_array->column_count != linalg_array_y->column_count)
+        { //This is an invalid matrix, or they can't be broadcast together
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = NULL;
+        if (!asp_array_add(linalg_array, linalg_array_y, &array_copy))
+        {
+            if (array_copy != NULL)
+            {
+                myfree(array_copy);
+            }
+            return AspRunResult_Application;
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsAppPointerObject(x) && (AspIsTuple(y) || AspIsNumeric(y)))
     {
-        myfree(array_sum);
-        return AspRunResult_OutOfDataMemory;
+        /* Apply constant y to every element in x. */
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_add(linalg_array->data[(row*columns) + column], y_value);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && AspIsAppPointerObject(y))
+    {
+        /* Apply constant x to every element in y. */
+        complex_t x_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, y, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_add(x_value,linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && (AspIsTuple(y) || AspIsNumeric(y)))
+    {
+        /* These are both single values, compute and return a single value. */
+        complex_t x_value = {0.0f, 0.0f};
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        complex_t result = complex_add(x_value, y_value);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
     }
 
     return AspRunResult_OK;
@@ -2576,43 +2728,195 @@ ASP_LIB_API AspRunResult AspLib_zeroes
     return AspRunResult_OK;
 }
 
-ASP_LIB_API AspRunResult AspLib_subtract_array
+ASP_LIB_API AspRunResult AspLib_subtract
     (AspEngine *engine,
-     AspDataEntry *array_1,
-     AspDataEntry *array_2,
+     AspDataEntry *x,
+     AspDataEntry *y,
      AspDataEntry **return_value)
 {
-    if (!AspIsAppPointerObject(array_1) || !AspIsAppPointerObject(array_2))
+    /* Performs x - y. */
+    if (AspIsAppPointerObject(x) && AspIsAppPointerObject(y))
     {
-        return AspRunResult_UnexpectedType;
-    }
-
-    int16_t appType_array1 = 0;
-    int16_t appType_array2 = 0;
-    asp_array_t *linalg_array_1 = NULL;
-    asp_array_t *linalg_array_2 = NULL;
-    asp_array_t *array_diff = NULL;
-    if (!AspAppPointerObjectValues(engine, array_1, &appType_array1, (void **)&linalg_array_1) ||
-        !AspAppPointerObjectValues(engine, array_2, &appType_array2, (void **)&linalg_array_2) ||
-        appType_array1 != TYPE_ARRAY || appType_array2 != TYPE_ARRAY)
-    {
-        return AspRunResult_UnexpectedType;
-    }
-
-    if (!asp_array_subtract(linalg_array_1, linalg_array_2, &array_diff))
-    {
-        if (array_diff != NULL)
+        /* If both are arrays, process directl.
+           If the arrays are not the same shape, error.
+         */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        int16_t appTypeY = 0;
+        asp_array_t *linalg_array_y = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            !AspAppPointerObjectValues(engine, y, &appTypeY, (void **)&linalg_array_y) ||
+            appType != TYPE_ARRAY)
         {
-            myfree(array_diff);
+            return AspRunResult_UnexpectedType;
         }
-        return AspRunResult_Application;
-    }
 
-    *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_diff, linalg_destructor);
-    if (*return_value == NULL)
+        if (linalg_array->row_count <= 0 ||
+            linalg_array->row_count != linalg_array_y->row_count ||
+            linalg_array->column_count != linalg_array_y->column_count)
+        { //This is an invalid matrix, or they can't be broadcast together
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = NULL;
+        if (!asp_array_subtract(linalg_array, linalg_array_y, &array_copy))
+        {
+            if (array_copy != NULL)
+            {
+                myfree(array_copy);
+            }
+            return AspRunResult_Application;
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsAppPointerObject(x) && (AspIsTuple(y) || AspIsNumeric(y)))
     {
-        myfree(array_diff);
-        return AspRunResult_OutOfDataMemory;
+        /* Apply constant y to every element in x. */
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_subtract(linalg_array->data[(row*columns) + column], y_value);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && AspIsAppPointerObject(y))
+    {
+        /* Apply constant x to every element in y. */
+        complex_t x_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, y, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_subtract(x_value,linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && (AspIsTuple(y) || AspIsNumeric(y)))
+    {
+        /* These are both single values, compute and return a single value. */
+        complex_t x_value = {0.0f, 0.0f};
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        complex_t result = complex_subtract(x_value, y_value);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
     }
 
     return AspRunResult_OK;
@@ -2656,53 +2960,6 @@ ASP_LIB_API AspRunResult AspLib_matmul
     if (*return_value == NULL)
     {
         myfree(array_prod);
-        return AspRunResult_OutOfDataMemory;
-    }
-
-    return AspRunResult_OK;
-}
-
-ASP_LIB_API AspRunResult AspLib_scale
-    (AspEngine *engine,
-     AspDataEntry *array,
-     AspDataEntry *factor,
-     AspDataEntry **return_value)
-{
-    /* Check that inputs are arrays. */
-    if (!AspIsAppPointerObject(array))
-    {
-        return AspRunResult_UnexpectedType;
-    }
-
-    int16_t appType = 0;
-    asp_array_t *linalg_array = NULL;
-    asp_array_t *scaled_array = NULL;
-    if (!AspAppPointerObjectValues(engine, array, &appType, (void **)&linalg_array) ||
-        appType != TYPE_ARRAY)
-    {
-        return AspRunResult_UnexpectedType;
-    }
-
-    complex_t factor_value = {0.0f, 0.0f};
-    AspRunResult parse_factor_result = get_complex_from_input(engine, factor, &factor_value);
-    if (parse_factor_result != AspRunResult_OK)
-    {
-        return parse_factor_result;
-    }
-
-    if (!asp_array_scale(linalg_array, factor_value, &scaled_array))
-    {
-        if (scaled_array != NULL)
-        {
-            myfree(scaled_array);
-        }
-        return AspRunResult_Application;
-    }
-
-    *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, scaled_array, linalg_destructor);
-    if (*return_value == NULL)
-    {
-        myfree(scaled_array);
         return AspRunResult_OutOfDataMemory;
     }
 
@@ -3316,6 +3573,1801 @@ ASP_LIB_API AspRunResult AspLib_svd
         !AspTupleAppend(engine, *return_value, V_entry, true))
     {
         return AspRunResult_OutOfDataMemory;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_sqrt
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute the sqrt of each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_sqrt(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_sqrt(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_sin
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_sin(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_sin(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_cos
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_cos(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_cos(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_tan
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_tan(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_tan(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_asin
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_asin(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_asin(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_acos
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_acos(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_acos(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_atan
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_atan(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_atan(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_sinh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_sinh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_sinh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_cosh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_cosh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_cosh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_tanh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_tanh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_tanh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_asinh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_asinh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_asinh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_acosh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_acosh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_acosh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_atanh
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_atanh(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_atanh(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_conjugate
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_conjugate(linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_conjugate(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_complex_magnitude
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry **return_value)
+{
+    /* The value can be either a numeric value, or an array.
+       If it is an array, compute each element.
+    */
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column].real = complex_magnitude(linalg_array->data[(row*columns) + column]);
+                array_copy->data[(row*columns) + column].imaginary = 0.0f;
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result.real = complex_magnitude(argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_divide
+    (AspEngine *engine,
+     AspDataEntry *dividend,
+     AspDataEntry *divisor,
+     AspDataEntry **return_value)
+{
+    /* Performs dividend/divisor. */
+    if (AspIsAppPointerObject(dividend) && AspIsAppPointerObject(divisor))
+    {
+        /* If both are arrays, process as direct division (ie. quotient[0] = dividend[0]/divisor[0]).
+           If the arrays are not the same shape, error.
+         */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        int16_t appTypeDivisor = 0;
+        asp_array_t *linalg_array_divisor = NULL;
+        if (!AspAppPointerObjectValues(engine, dividend, &appType, (void **)&linalg_array) ||
+            !AspAppPointerObjectValues(engine, divisor, &appTypeDivisor, (void **)&linalg_array_divisor) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0 ||
+            linalg_array->row_count != linalg_array_divisor->row_count ||
+            linalg_array->column_count != linalg_array_divisor->column_count)
+        { //This is an invalid matrix, or they can't be broadcast together
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_divide(linalg_array->data[(row*columns) + column],linalg_array_divisor->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsAppPointerObject(dividend) && (AspIsTuple(divisor) || AspIsNumeric(divisor)))
+    {
+        /* Divide every element in the dividend array by the divisor. */
+        complex_t divisor_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, divisor, &divisor_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, dividend, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_divide(linalg_array->data[(row*columns) + column], divisor_value);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(dividend) || AspIsNumeric(dividend)) && AspIsAppPointerObject(divisor))
+    {
+        /* Divide the dividend by every divisor value for the output array. */
+        complex_t dividend_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, dividend, &dividend_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, divisor, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_divide(dividend_value,linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(dividend) || AspIsNumeric(dividend)) && (AspIsTuple(divisor) || AspIsNumeric(divisor)))
+    {
+        /* These are both single values, compute the division and return just the number or complex tuple. */
+        complex_t dividend_value = {0.0f, 0.0f};
+        complex_t divisor_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, dividend, &dividend_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        parse_inputs = get_complex_from_input(engine, divisor, &divisor_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        complex_t result = complex_divide(dividend_value, divisor_value);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_multiply
+    (AspEngine *engine,
+     AspDataEntry *x,
+     AspDataEntry *y,
+     AspDataEntry **return_value)
+{
+    /* Performs x * y. */
+    if (AspIsAppPointerObject(x) && AspIsAppPointerObject(y))
+    {
+        /* If both are arrays, process directl.
+           If the arrays are not the same shape, error.
+         */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        int16_t appTypeY = 0;
+        asp_array_t *linalg_array_y = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            !AspAppPointerObjectValues(engine, y, &appTypeY, (void **)&linalg_array_y) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0 ||
+            linalg_array->row_count != linalg_array_y->row_count ||
+            linalg_array->column_count != linalg_array_y->column_count)
+        { //This is an invalid matrix, or they can't be broadcast together
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_multiply(linalg_array->data[(row*columns) + column], linalg_array_y->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsAppPointerObject(x) && (AspIsTuple(y) || AspIsNumeric(y)))
+    {
+        /* Apply constant y to every element in x. */
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, x, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_multiply(linalg_array->data[(row*columns) + column], y_value);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && AspIsAppPointerObject(y))
+    {
+        /* Apply constant x to every element in y. */
+        complex_t x_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, y, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+        /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_multiply(x_value,linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if ((AspIsTuple(x) || AspIsNumeric(x)) && (AspIsTuple(y) || AspIsNumeric(y)))
+    {
+        /* These are both single values, compute and return a single value. */
+        complex_t x_value = {0.0f, 0.0f};
+        complex_t y_value = {0.0f, 0.0f};
+        AspRunResult parse_inputs = get_complex_from_input(engine, x, &x_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        parse_inputs = get_complex_from_input(engine, y, &y_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+        complex_t result = complex_multiply(x_value, y_value);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_exp
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry *base,
+     AspDataEntry **return_value)
+{
+    /* Performs base ^ value. If base is None, performs e^value*/
+    complex_t base_value = {0.0f, 0.0f};
+    bool natural = false;
+    if (AspIsNone(base))
+    {
+        natural = true;
+    }
+    else if (AspIsTuple(base) || AspIsNumeric(base))
+    {
+        AspRunResult parse_inputs = get_complex_from_input(engine, base, &base_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_exp(natural, base_value, linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_exp(natural, base_value, argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+ASP_LIB_API AspRunResult AspLib_log
+    (AspEngine *engine,
+     AspDataEntry *value,
+     AspDataEntry *base,
+     AspDataEntry **return_value)
+{
+    /* Performs log_base_(value). If base is None, performs ln(value)*/
+    complex_t base_value = {0.0f, 0.0f};
+    bool natural = false;
+    if (AspIsNone(base))
+    {
+        natural = true;
+    }
+    else if (AspIsTuple(base) || AspIsNumeric(base))
+    {
+        AspRunResult parse_inputs = get_complex_from_input(engine, base, &base_value);
+        if (parse_inputs != AspRunResult_OK)
+        {
+            return parse_inputs;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    if (AspIsAppPointerObject(value))
+    {
+        /* If this is a valid array, create a new array of the same dimensions and populate it with the square roots of each corresponding value. */
+        int16_t appType = 0;
+        asp_array_t *linalg_array = NULL;
+        if (!AspAppPointerObjectValues(engine, value, &appType, (void **)&linalg_array) ||
+            appType != TYPE_ARRAY)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        if (linalg_array->row_count <= 0)
+        { //This is an invalid matrix
+            return AspRunResult_Application;
+        }
+
+            /* Create a new array of the same dimensions. */
+        int rows = linalg_array->row_count;
+        int columns = linalg_array->column_count;
+        if (columns <= 0)
+        {
+            /* 1D array, use 1 column.*/
+            columns = 1;
+        }
+
+        asp_array_t *array_copy = (asp_array_t *)mymalloc(sizeof(asp_array_t) + rows*columns*sizeof(complex_t));
+        if (array_copy == NULL)
+        {
+            return AspRunResult_Application;
+        }
+        array_copy->row_count = linalg_array->row_count;
+        array_copy->column_count = linalg_array->column_count;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                array_copy->data[(row*columns) + column] = complex_log(natural, base_value, linalg_array->data[(row*columns) + column]);
+            }
+        }
+
+        *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, array_copy, linalg_destructor);
+        if (*return_value == NULL)
+        {
+            myfree(array_copy);
+            return AspRunResult_OutOfDataMemory;
+        }
+    }
+    else if (AspIsTuple(value) || AspIsNumeric(value))
+    {
+        /* If this is a valid single number or complex pair, process it and return the result as a single value. */
+        complex_t argument = {0.0f, 0.0f};
+        complex_t result = {0.0f, 0.0f};
+        AspRunResult parse_argument = get_complex_from_input(engine, value, &argument);
+        if (parse_argument != AspRunResult_OK)
+        {
+            return parse_argument;
+        }
+        result = complex_log(natural, base_value, argument);
+        AspRunResult set_return_value = complex_to_data_entry(engine, result, return_value);
+        if (set_return_value != AspRunResult_OK)
+        {
+            return set_return_value;
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
     }
 
     return AspRunResult_OK;

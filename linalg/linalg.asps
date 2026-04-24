@@ -12,12 +12,9 @@ def array_to_list(array) = AspLib_array_to_list
 #array_set operates in place
 def array_set(array,index,value) = AspLib_array_set
 #produces a new array
-def add_array(array_1, array_2) = AspLib_add_array
 def shape(array) = AspLib_shape
 def zeros(shape) = AspLib_zeroes
-def subtract_array(array_1, array_2) = AspLib_subtract_array
 def matmul(array_1, array_2) = AspLib_matmul
-def scale(array, factor) = AspLib_scale
 def transpose(array, should_conjugate=False) = AspLib_transpose
 def copy(array) = AspLib_copy
 def reshape(array, new_shape) = AspLib_reshape
@@ -53,3 +50,26 @@ def solve_lstsq(matrix_A, vector_b) = AspLib_solve_lstsq
 
 #returns the vector X which is the cross product axb
 def cross(vector_a, vector_b) = AspLib_cross
+
+#Math Functions
+def add(x, y) = AspLib_add
+def subtract(x, y) = AspLib_subtract
+def multiply(x, y) = AspLib_multiply
+def divide(x, y) = AspLib_divide
+def conjugate(x) = AspLib_conjugate
+def complex_magnitude(x) = AspLib_complex_magnitude
+def sqrt(x) = AspLib_sqrt
+def exp(exponent, base=None) = AspLib_exp
+def log(value, base=None) = AspLib_log
+def sin(x) = AspLib_sin
+def cos(x) = AspLib_cos
+def tan(x) = AspLib_tan
+def arcsin(x) = AspLib_asin
+def arccos(x) = AspLib_acos
+def arctan(x) = AspLib_atan
+def cosh(x) = AspLib_cosh
+def sinh(x) = AspLib_sinh
+def tanh(x) = AspLib_tanh
+def arccosh(x) = AspLib_acosh
+def arcsinh(x) = AspLib_asinh
+def arctanh(x) = AspLib_atanh

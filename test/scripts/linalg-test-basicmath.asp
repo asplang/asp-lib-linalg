@@ -3,17 +3,17 @@ import linalg
 #Test array addition
 arr_1 = linalg.array([[1,2],[3,4]])
 print(linalg.array_to_list(arr_1))
-arr_2 = linalg.add_array(arr_1, linalg.array([[4,5],[6,7]]))
+arr_2 = linalg.add(arr_1, linalg.array([[4,5],[6,7]]))
 print(linalg.array_to_list(arr_2))
 
 #Testing matrix subtraction
 arr_3 = linalg.zeros((2,2))
 arr_4 = linalg.array([[1,1],[1,1]])
 #Subtracting zero should not change anything
-print(linalg.array_to_list(linalg.subtract_array(arr_4,arr_3)))
+print(linalg.array_to_list(linalg.subtract(arr_4,arr_3)))
 linalg.array_set(arr_3,0,1)
 #Subtracting one in the first row should set the first row to zero
-print(linalg.array_to_list(linalg.subtract_array(arr_4,arr_3)))
+print(linalg.array_to_list(linalg.subtract(arr_4,arr_3)))
 
 #Testing matrix multiplication
 arr_5 = linalg.array([[1,2,3],[4,5,6],[7,8,9]])
@@ -35,9 +35,9 @@ print(linalg.array_to_list(arr_9))
 print(linalg.array_to_list(linalg.matmul(arr_9,linalg.array([[(1,1),(1,1)],[(1,1),(1,1)]]))))
 
 #Test scaling an array
-print(linalg.array_to_list(linalg.scale(arr_5,3)))
+print(linalg.array_to_list(linalg.multiply(arr_5,3)))
 #Scale by a complex value
-print(linalg.array_to_list(linalg.scale(arr_5,(3,1))))
+print(linalg.array_to_list(linalg.multiply(arr_5,(3,1))))
 
 #Computing the dot product
 arr_10 = linalg.array([(1,1),1,1])

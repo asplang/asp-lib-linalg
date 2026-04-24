@@ -73,11 +73,6 @@ complex_t complex_exp(bool natural, complex_t base, complex_t exponent);
 /*
  *
  */
-complex_t complex_pow(complex_t base, complex_t power);
-
-/*
- *
- */
 complex_t complex_log(bool natural, complex_t base, complex_t val);
 
 /*
