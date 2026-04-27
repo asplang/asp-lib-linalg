@@ -141,21 +141,6 @@
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>new_array = array_1 + array_2</code></li>
-            <li><code>new_array = numpy.add(array_1,array_2)</code></li>
-        </td>
-        <td>
-            <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>linalg.add_array(array_1, array_2)</code></li>
-        </td>
-        <td>
-          Adds the two arrays element-wise. The two arrays must share the same
-          shape in order to be added in this way.
-        </td>
-      </tr>
-      <tr>
-        <td>
-            <ul style='list-style-type:none; padding:0; margin:0'>
             <li><code>numpy.shape(array)</code></li>
             <li><code>array.shape()</code></li>
         </td>
@@ -187,16 +172,34 @@
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = array_1 + array_2</code></li>
+            <li><code>new_array = numpy.add(array_1,array_2)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.add(array_1, array_2)</code></li>
+        </td>
+        <td>
+          Adds the two arrays element-wise. The two arrays must share the same
+          shape in order to be added in this way. This function can also be
+          used to add two scalars, or add a scalar to all elements of an array.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
             <li><code>new_array = array_1 - array_2</code></li>
             <li><code>new_array = numpy.subtract(array_1,array_2)</code></li>
         </td>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>linalg.subtract_array(array_1, array_2)</code></li>
+            <li><code>linalg.subtract(array_1, array_2)</code></li>
         </td>
         <td>
           Subtracts two arrays element-wise. The two arrays must have the same
-          shape in order to be subtracted in this way.
+          shape in order to be subtracted in this way. This function may also
+          be used to subtract two scalars, subtract a scalar from all elemnts
+          of an array (or all elements of an array from a scalar).
         </td>
       </tr>
       <tr>
@@ -220,16 +223,289 @@
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
             <li><code>new_array = factor*array</code></li>
-            <li><code>new_array = numpy.(factor,array)</code></li>
+            <li><code>new_array = numpy.multiply(factor,array)</code></li>
         </td>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>linalg.scale(array, factor)</code></li>
+            <li><code>linalg.multiply(array, factor)</code></li>
         </td>
         <td>
           Multiplies every element of the array by the provided factor. Note
           that the factor can be a numeric value, or a two-tuple representing
-          a complex number.
+          a complex number. Also, this can perform direct multiplication of
+          two arrays of the same shape (ie. c[0] = a[0]*b[0]), as in NumPy.
+          However, unlike NumPy, this function will not broadcast similar
+          shapes together (ex. cannot multiply a matrix by a row to have
+          every row multiplied in this way. One would need to manually
+          construct the full matrix to direct multiply).
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = array/factor</code></li>
+            <li><code>new_array = numpy.divide(array, factor)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.divide(array, factor)</code></li>
+        </td>
+        <td>
+            Divides every element in the array by the provided factor, which
+            can be either a numeric value or a two-tuple complex number.
+            Additionally, an array of factors of the same shape of the initial
+            array can be provided to perform direct division. Like with
+            <code>multiply</code>, this does not perform broadcasting of 
+            dissimilar shapes, but otherwise works like the NumPy version.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.sin(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.sin(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued sin of all the angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.cos(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.cos(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued cos of all the angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.tan(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.tan(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued tan of all the angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arcsin(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arcsin(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arcsin of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arccos(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arccos(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arccos of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arctan(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arctan(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arctan of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.sinh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.sinh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued sinh of all angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.cosh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.cosh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued cosh of all angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.tanh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.tanh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued tanh of all angles in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arcsinh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arcsinh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arcsinh of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arccosh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arccosh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arccosh of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.arctanh(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.arctanh(array)</code></li>
+        </td>
+        <td>
+            Computes the complex valued arctanh of all values in the provided
+            array. Can also be performed on scalar inputs which can be
+            numeric, or two-tuple complex values. NumPy will restrict the
+            answer to the real numbers if the input array is not complex valued
+            however this library will always compute the value and produce a
+            complex result if necessary.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.exp(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.exp(array,base=None)</code></li>
+        </td>
+        <td>
+            Computes the exponential function of all elements of the input
+            array (or a provided scalar). If a base is not provided, this uses
+            the natural exponent. However, unlike NumPy, a real or complex
+            valued scalar base can be provided to perform base^array[i,j] for
+            each element of the array.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>new_array = numpy.log(array)</code></li>
+        </td>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>linalg.log(array, base=None)</code></li>
+        </td>
+        <td>
+            Computes the logarithm of every element fo the input array. If no
+            base is provided, the natural logarithm is computed. Unlike NumPy,
+            a real or complex valued scalar base can be provided to perform
+            the logarithm with the provided base for each element of the array.
         </td>
       </tr>
       <tr>

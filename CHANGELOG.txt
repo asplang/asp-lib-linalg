@@ -6,5 +6,14 @@ chronological order.
 
 Changes
 -------
+Version 0.2.0.0:
+- Bug fixes to inverse computation
+- Inclusion of math functions on arrays and on complex valued items, including:
+	- Trig functions (sin, cos, tan)
+	- Inverse trig functions (arcsin, arccos, arctan)
+	- Hyperbolic Trig Functions (sinh, cosh, tanh)
+	- Inverse Hyperbolic Trig Functions (arcsinh, arccosh, arctanh)
+	- Exponential and Logarithm functions (exp, log)
+- Update of array addition, subtraction, multiplication, and division to be more NumPy-like
 Version 0.1.0.0:
 - Initial release
