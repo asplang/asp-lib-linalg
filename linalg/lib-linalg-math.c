@@ -37,8 +37,16 @@ complex_t complex_divide(complex_t dividend, complex_t divisor)
 {
     complex_t quotient;
     double divisor_mag = complex_magnitude(divisor);
-    quotient.real = (dividend.real*divisor.real + dividend.imaginary*divisor.imaginary)/(divisor_mag*divisor_mag);
-    quotient.imaginary = (dividend.imaginary*divisor.real - dividend.real*divisor.imaginary)/(divisor_mag*divisor_mag);
+    if (divisor_mag < FLOAT_ZERO_THRESHOLD)
+    {
+        quotient.real = INFINITY*dividend.real;
+        quotient.imaginary = INFINITY*dividend.imaginary;
+    }
+    else
+    {
+        quotient.real = (dividend.real*divisor.real + dividend.imaginary*divisor.imaginary)/(divisor_mag*divisor_mag);
+        quotient.imaginary = (dividend.imaginary*divisor.real - dividend.real*divisor.imaginary)/(divisor_mag*divisor_mag);
+    }
     return quotient;
 }
 
@@ -104,8 +112,8 @@ complex_t complex_exp(bool natural, complex_t base, complex_t exponent)
         complex_t log_base = {0.0f, 0.0f};
         complex_t combined_exponent = complex_log(true, log_base, base);
         combined_exponent = complex_multiply(exponent,combined_exponent);
-        return_value.real = exp(exponent.real)*cos(exponent.imaginary);
-        return_value.imaginary = exp(exponent.real)*sin(exponent.imaginary);
+        return_value.real = exp(combined_exponent.real)*cos(combined_exponent.imaginary);
+        return_value.imaginary = exp(combined_exponent.real)*sin(combined_exponent.imaginary);
     }
 
     return return_value;
@@ -137,16 +145,34 @@ complex_t complex_log(bool natural, complex_t base, complex_t val)
         /* Ignore the base, use e as the base. */
         if (fabs(val.real) < FLOAT_ZERO_THRESHOLD)
         {
+            double r = complex_magnitude(val);
             /* Log of a purely imaginary number. */
+            if (val.imaginary >= 0.0f)
+            {
+                return_value.real = log(r);
+                return_value.imaginary = M_PI/2.0f;
+            }
+            else
+            {
+                return_value.real = log(r);
+                return_value.imaginary = -1.0f*M_PI/2.0f;
+            }
         }
-        double r = complex_magnitude(val);
-        double theta = atan(val.imaginary/val.real);
-        if (val.real < 0)
-        { //in quadrant 2/3, add pi to value
-            theta = theta + M_PI;
+        else
+        {
+            double r = complex_magnitude(val);
+            double theta = atan(val.imaginary/val.real);
+            if (val.real < 0.0f && val.imaginary >= 0.0f)
+            { //in quadrant 2, add pi to value
+                theta = theta + M_PI;
+            }
+            else if (val.real < 0.0f && val.imaginary < 0.0f)
+            { //in quadrant 3, subtract pi from the value
+                theta = theta - M_PI;
+            }
+            return_value.real = log(r);
+            return_value.imaginary = theta;
         }
-        return_value.real = log(r);
-        return_value.imaginary = theta;
     }
     else //Use the provided base value
     {
@@ -243,7 +269,7 @@ complex_t complex_asin(complex_t val)
     complex_t return_value = {0.0f, 0.0f};
     complex_t my_i = {0.0f , 1.0f};
     complex_t my_1 = {1.0f , 0.0f};
-    complex_t to_be_logged = complex_add(val, complex_multiply(my_i,complex_sqrt(complex_subtract(my_1,complex_multiply(val,val)))));
+    complex_t to_be_logged = complex_add(complex_multiply(my_i,val), complex_sqrt(complex_subtract(my_1,complex_multiply(val,val))));
     my_i.imaginary = -1.0f;
     return_value = complex_multiply(my_i,complex_log(true,my_1,to_be_logged));
     return return_value;
