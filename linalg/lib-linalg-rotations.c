@@ -230,7 +230,7 @@ bool axis_angle_rotate_vector(double angle, double axis_x, double axis_y, double
     return true;
 }
 
-bool euler_rotate_vector(double roll, double pitch, double yaw, asp_array_t *v, as_array_t *v_rotated)
+bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t *v_rotated)
 {
     /* Check for valid input vector. */
     if ( v == NULL || (v_rotated == NULL) || (v->row_count != 3) || (v->column_count !=0 && v->column_count != 1))
@@ -354,25 +354,80 @@ bool axis_angle_from_quaternion(quaternion_t q, double *angle, double *axis_x, d
     return true;
 }
 
-bool axis_angle_from_euler()
+bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle, double *axis_x, double *axis_y, double *axis_z)
 {
-TODO
+    quaternion_t q;
+    if (!quaternion_from_euler(roll, pitch, yaw, &q))
+    {
+        return false;
+    }
+
+    if (!axis_angle_from_quaternion(q, angle, axis_x, axis_y, axis_z))
+    {
+        return false;
+    }
+    return true;
 }
 
-bool euler_from_axis_angle()
+bool euler_from_axis_angle(double angle, double axis_x, double axis_y double axis_z, double *roll, double *pitch, double *yaw)
 {
-TODO
+    quaternion_t q;
+    if (!quaternion_from_axis_angle(angle, axis_x, axis_y, double axis_z, &q))
+    {
+        return false;
+    }
+
+    if (!euler_from_quaternion(q, roll, pitch, yaw))
+    {
+        return false;
+    }
 }
 
 bool quaternion_from_rotation_matrix(const asp_array_t *rotation_matrix, quaternion_t *q)
 {
-    if (rotation_matrix == NULL || rotation_matrix->row_count != 3 || rotation_matrix->column_count != 3)
+    if (q == NULL || rotation_matrix == NULL || rotation_matrix->row_count != 3 || rotation_matrix->column_count != 3)
     {
         /* Rotation matrix must exist in the right dimensions. */
         return false;
     }
 
-TODO
+    /* Computed per the algorithm described in https://www.euclideanspace.com/maths/geometry/rotations/conversions/matrixToQuaternion/ */
+
+    double tr = rotation_matrix->data[0].real + rotation_matrix->data[4].real + rotation_matrix->data[8].real;
+
+    if (tr > 0.0f)
+    {
+        double val = sqrt(tr + 1.0f)*2.0f; //val=4*qr
+        q->r = 0.25f*val;
+        q->i = (rotation_matrix->data[7].real - rotation_matrix->data[5].real) / val;
+        q->j = (rotation_matrix->data[2].real - rotation_matrix->data[6].real) / val;
+        q->k = (rotation_matrix->data[3].real - rotation_matrix->data[1].real) / val;
+    }
+    else if ((rotation_matrix->data[0].real > rotation_matrix->data[4].real)&&(rotation_matrix->data[0].real > rotation_matrix->data[8].real))
+    {
+        double val = sqrt(1.0f + rotation_matrix->data[0].real - rotation_matrix->data[4].real - rotation_matrix->data[8].real)*2.0f; //val=4*qi
+        q->r = (rotation_matrix->data[7].real - rotation_matrix->data[5].real) / val;
+        q->i = 0.25f*val;
+        q->j = (rotation_matrix->data[1].real + rotation_matrix->data[3].real) / val;
+        q->k = (rotation_matrix->data[2].real + rotation_matrix->data[6].real) / val;
+    }
+    else if (rotation_matrix->data[4].real > rotation_matrix->data[8].real)
+    {
+        double val = sqrt(1.0f + rotation_matrix->data[4].real - rotation_matrix->data[0].real - rotation_matrix->data[8].real)*2.0f; //val=4*qj
+        q->r = (rotation_matrix->data[2].real - rotation_matrix->data[6].real) / val;
+        q->i = (rotation_matrix->data[1].real + rotation_matrix->data[3].real) / val;
+        q->j = 0.25f*val;
+        q->k = (rotation_matrix->data[5].real + rotation_matrix->data[7].real) / val;
+    }
+    else
+    {
+        double val = sqrt(1.0f + rotation_matrix->data[8].real - rotation_matrix->data[0].real - rotation_matrix->data[4].real)*2.0f; //val=4*qk
+        q->r = (rotation_matrix->data[3].real - rotation_matrix->data[1].real) / val;
+        q->i = (rotation_matrix->data[2].real + rotation_matrix->data[6].real) / val;
+        q->j = (rotation_matrix->data[5].real + rotation_matrix->data[7].real) / val;
+        q->k = 0.25f*val;
+    }
+
     return true;
 }
 
@@ -421,9 +476,20 @@ bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double 
     }
 }
 
-bool euler_from_rotation_matrix()
+bool euler_from_rotation_matrix(const asp_array_t *rotation_matrix, double *roll, double *pitch, double *yaw)
 {
-TODO
+    quaternion_t q;
+    if (!quaternion_from_rotation_matrix(rotation_matrix, &q))
+    {
+        return false;
+    }
+
+    if (!euler_from_quaternion(q, roll, pitch, yaw))
+    {
+        return false;
+    }
+
+    return true;
 }
 
 bool rotation_matrix_from_quaternion(quaternion_t q, asp_array_t **rotation_matrix)

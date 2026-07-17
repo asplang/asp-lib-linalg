@@ -73,27 +73,27 @@ bool axis_angle_rotate_vector(double angle, double axis_x, double axis_y, double
 /*
  *
  */
-bool euler_rotate_vector();
+bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t *v_rotated);
 
 /*
  *
  */
-bool axis_angle_from_euler();
+bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle, double *axis_x, double *axis_y, double *axis_z);
 
 /*
  *
  */
-bool euler_from_axis_angle();
+bool euler_from_axis_angle(double angle, double axis_x, double axis_y double axis_z, double *roll, double *pitch, double *yaw);
 
 /*
  *
  */
-bool axis_angle_from_rotation_matrix();
+bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double *angle, double *axis_x, double *axis_y, double *axis_z);
 
 /*
  *
  */
-bool euler_from_rotation_matrix();
+bool euler_from_rotation_matrix(const asp_array_t *rotation_matrix, double *roll, double *pitch, double *yaw);
 
 /*
  *
