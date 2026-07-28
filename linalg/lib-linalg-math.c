@@ -7,8 +7,6 @@
 #include "lib-linalg-malloc.h"
 #include "lib-linalg-debug.h"
 
-#define MAX_INT(a, b) ((a) > (b) ? (a) : (b))
-
 complex_t complex_add(complex_t addend_1, complex_t addend_2)
 {
     complex_t sum;

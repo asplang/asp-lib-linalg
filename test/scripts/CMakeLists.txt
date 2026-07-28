@@ -9,6 +9,7 @@ set(tests
     linalg-test-indexing
     linalg-test-basicmath
     linalg-test-math
+    linalg-test-rotations
     )
 
 set(REGRESSION_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/regression-data"

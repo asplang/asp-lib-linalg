@@ -13,6 +13,8 @@
 #define EIG_QR_ROW_THRESHOLD 0.00001
 #define EIG_QR_COMPLEX_ANSWER_THRESHOLD 0.001
 
+#define MAX_INT(a, b) ((a) > (b) ? (a) : (b))
+
 /* Type Definitions. */
 typedef struct
 {

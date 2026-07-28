@@ -21,6 +21,8 @@ add_library(asp-linalg
     lib-linalg-math.c
     lib-linalg-malloc.c
     lib-linalg-debug.c
+    lib-linalg-rotations.c
+    lib-linalg-rotationsinterface.c
     )
 
 if(ENABLE_DEBUG)
@@ -62,6 +64,7 @@ if(INSTALL_DEV)
     if(WIN32)
 
         install(FILES
+            rotations.asps
             linalg.asps
             DESTINATION ${CMAKE_INSTALL_PREFIX}/../asp/include/asps
             COMPONENT Development
@@ -70,6 +73,7 @@ if(INSTALL_DEV)
     else()
 
         install(FILES
+            rotations.asps
             linalg.asps
             DESTINATION include/asps
             COMPONENT Development

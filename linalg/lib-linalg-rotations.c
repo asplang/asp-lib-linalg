@@ -1,8 +1,10 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 #include <math.h>
 #include "lib-linalg-math.h"
+#include "lib-linalg-malloc.h"
 #include "lib-linalg-rotations.h"
 
 quaternion_t quaternion_add(quaternion_t q1, quaternion_t q2)
@@ -49,14 +51,14 @@ quaternion_t quaternion_normalize(quaternion_t q1)
     return q2;
 }
 
-quaternion_t quaternion_scale(quaternion_t q, double scaler)
+quaternion_t quaternion_scale(quaternion_t q, double scalar)
 {
     quaternion_t q2;
-    q2.r = scalar*q1.r;
-    q2.i = scalar*q1.i;
-    q2.j = scalar*q1.j;
-    q2.k = scalar*q1.k;
-    return q2
+    q2.r = scalar*q.r;
+    q2.i = scalar*q.i;
+    q2.j = scalar*q.j;
+    q2.k = scalar*q.k;
+    return q2;
 }
 
 quaternion_t quaternion_conjugate(quaternion_t q)
@@ -224,13 +226,13 @@ bool axis_angle_rotate_vector(double angle, double axis_x, double axis_y, double
 
     /* Add the different terms up in the output. */
     (*v_rotated)->data[0].real = v->data[0].real*cos(angle) + u_cross_v[0]*sin(angle) + axis_x*u_dot_v*(1.0f - cos(angle));
-    (*v_rotated)->data[1].real = v->data[1].real*cos(angle) + u_cross_v[1]*sin(angle) + axis_y*u_dot_v*(1.0f - cos(angle))
-    (*v_rotated)->data[2].real = v->data[2].real*cos(angle) + u_cross_v[2]*sin(angle) + axis_z*u_dot_v*(1.0f - cos(angle))
+    (*v_rotated)->data[1].real = v->data[1].real*cos(angle) + u_cross_v[1]*sin(angle) + axis_y*u_dot_v*(1.0f - cos(angle));
+    (*v_rotated)->data[2].real = v->data[2].real*cos(angle) + u_cross_v[2]*sin(angle) + axis_z*u_dot_v*(1.0f - cos(angle));
 
     return true;
 }
 
-bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t *v_rotated)
+bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t **v_rotated)
 {
     /* Check for valid input vector. */
     if ( v == NULL || (v_rotated == NULL) || (v->row_count != 3) || (v->column_count !=0 && v->column_count != 1))
@@ -275,7 +277,7 @@ bool quaternion_from_euler(double roll, double pitch, double yaw, quaternion_t *
     }
     double half_roll = roll/2.0f;
     double half_pitch = pitch/2.0f;
-    double half_yar = yaw/2.0f;
+    double half_yaw = yaw/2.0f;
 
     q->r = cos(half_yaw)*cos(half_pitch)*cos(half_roll) + sin(half_yaw)*sin(half_pitch)*sin(half_roll);
     q->i = cos(half_yaw)*cos(half_pitch)*sin(half_roll) - sin(half_yaw)*sin(half_pitch)*cos(half_roll);
@@ -293,7 +295,7 @@ bool euler_from_quaternion(quaternion_t q, double *roll, double *pitch, double *
     }
 
     q = quaternion_normalize(q);
-    if (q.real >= INFINITY)
+    if (q.r >= INFINITY)
     {
         return false;
     }
@@ -326,7 +328,7 @@ bool quaternion_from_axis_angle(double angle, double axis_x, double axis_y, doub
 
 bool axis_angle_from_quaternion(quaternion_t q, double *angle, double *axis_x, double *axis_y, double *axis_z)
 {
-    if (*angle == NULL || *axis_x == NULL || *axis_y == NULL || *axis_z == NULL)
+    if (angle == NULL || axis_x == NULL || axis_y == NULL || axis_z == NULL)
     {
         return false;
     }
@@ -369,10 +371,10 @@ bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle,
     return true;
 }
 
-bool euler_from_axis_angle(double angle, double axis_x, double axis_y double axis_z, double *roll, double *pitch, double *yaw)
+bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double axis_z, double *roll, double *pitch, double *yaw)
 {
     quaternion_t q;
-    if (!quaternion_from_axis_angle(angle, axis_x, axis_y, double axis_z, &q))
+    if (!quaternion_from_axis_angle(angle, axis_x, axis_y, axis_z, &q))
     {
         return false;
     }
@@ -441,7 +443,7 @@ bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double 
     }
 
     double trace_val = rotation_matrix->data[0].real + rotation_matrix->data[4].real + rotation_matrix->data[8].real;
-    if (absf(trace_val - 3.0f) < FLOAT_ZERO_THRESHOLD)
+    if (fabs(trace_val - 3.0f) < FLOAT_ZERO_THRESHOLD)
     {
         /* Identity matrix: zero rotation. */
         *angle = 0.0f;
@@ -450,7 +452,7 @@ bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double 
         *axis_z = 0.0f;
         return true;
     }
-    else if (absf(trace_val + 1.0f) < FLOAT_ZERO_THRESHOLD)
+    else if (fabs(trace_val + 1.0f) < FLOAT_ZERO_THRESHOLD)
     {
         /* Half rotation (the angle will be approx pi). */
         if (rotation_matrix->data[0].real < -1.0f)
@@ -469,9 +471,9 @@ bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double 
     {
         *angle = acos((trace_val - 1.0f)/2.0f);
         double denom = 2.0f*sin(*angle);
-        *axis_x = (rotation_matrix->data[7] - rotation_matrix->data[5])/denom;
-        *axis_y = (rotation_matrix->data[2] - rotation_matrix->data[6])/denom;
-        *axis_z = (rotation_matrix->data[3] - rotation_matrix->data[1])/denom;
+        *axis_x = (rotation_matrix->data[7].real - rotation_matrix->data[5].real)/denom;
+        *axis_y = (rotation_matrix->data[2].real - rotation_matrix->data[6].real)/denom;
+        *axis_z = (rotation_matrix->data[3].real - rotation_matrix->data[1].real)/denom;
         return true;
     }
 }
@@ -526,13 +528,13 @@ bool rotation_matrix_from_quaternion(quaternion_t q, asp_array_t **rotation_matr
 
     /* Compute matrix elements */
     (*rotation_matrix)->data[0].real = 1.0f - 2.0f*(quat_normalized.j*quat_normalized.j + quat_normalized.k*quat_normalized.k);
-    (*rotation_matrix)->data[1].real = 2.0f*(quat_normalized.i*quat_normalized.j - quat_normalized.k*quat_normalized.w);
-    (*rotation_matrix)->data[2].real = 2.0f*(quat_normalized.i*quat_normalized.k + quat_normalized.j*quat_normalized.w);
-    (*rotation_matrix)->data[3].real = 2.0f*(quat_normalized.i*quat_normalized.j + quat_normalized.k*quat_normalized.w);
+    (*rotation_matrix)->data[1].real = 2.0f*(quat_normalized.i*quat_normalized.j - quat_normalized.k*quat_normalized.r);
+    (*rotation_matrix)->data[2].real = 2.0f*(quat_normalized.i*quat_normalized.k + quat_normalized.j*quat_normalized.r);
+    (*rotation_matrix)->data[3].real = 2.0f*(quat_normalized.i*quat_normalized.j + quat_normalized.k*quat_normalized.r);
     (*rotation_matrix)->data[4].real = 1.0f - 2.0f*(quat_normalized.i*quat_normalized.i + quat_normalized.k*quat_normalized.k);
-    (*rotation_matrix)->data[5].real = 2.0f*(quat_normalized.j*quat_normalized.k - quat_normalized.i*quat_normalized.w);
-    (*rotation_matrix)->data[6].real = 2.0f*(quat_normalized.i*quat_normalized.k - quat_normalized.j*quat_normalized.w);
-    (*rotation_matrix)->data[7].real = 2.0f*(quat_normalized.k*quat_normalized.k + quat_normalized.i*quat_normalized.w);
+    (*rotation_matrix)->data[5].real = 2.0f*(quat_normalized.j*quat_normalized.k - quat_normalized.i*quat_normalized.r);
+    (*rotation_matrix)->data[6].real = 2.0f*(quat_normalized.i*quat_normalized.k - quat_normalized.j*quat_normalized.r);
+    (*rotation_matrix)->data[7].real = 2.0f*(quat_normalized.k*quat_normalized.k + quat_normalized.i*quat_normalized.r);
     (*rotation_matrix)->data[8].real = 1.0f - 2.0f*(quat_normalized.i*quat_normalized.i + quat_normalized.j*quat_normalized.j);
 
     return true;

@@ -12,10 +12,6 @@
 #include "lib-linalg-malloc.h"
 
 /* Type Definitions */
-typedef enum
-{
-    TYPE_ARRAY = 0, //Type value for array data types
-} asp_linalg_data_types;
 
 typedef enum
 {
@@ -28,7 +24,6 @@ typedef enum
 } asp_linalg_condition_types;
 
 /* Static Function Declarations */
-static void linalg_destructor(AspEngine *engine, int16_t appType, void * value);
 static AspRunResult get_complex_from_input(AspEngine *engine, AspDataEntry *data_entry, complex_t *complex_value);
 static AspRunResult complex_to_data_entry(AspEngine *engine, complex_t complex_value, AspDataEntry **data_entry);
 
@@ -5450,17 +5445,4 @@ static AspRunResult complex_to_data_entry(AspEngine *engine, complex_t complex_v
     }
 
     return AspRunResult_OK;
-}
-
-static void linalg_destructor(AspEngine *engine, int16_t appType, void * value)
-{
-    switch (appType)
-    {
-        case TYPE_ARRAY:
-            myfree(value);
-            break;
-        default:
-            /* Unknown type, don't attempt to free it. */
-            break;
-    }
 }

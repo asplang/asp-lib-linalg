@@ -38,7 +38,7 @@ quaternion_t quaternion_normalize(quaternion_t q1);
 /*
  *
  */
-quaternion_t quaternion_scale(quaternion_t q, double scaler);
+quaternion_t quaternion_scale(quaternion_t q, double scalar);
 
 /*
  *
@@ -73,7 +73,7 @@ bool axis_angle_rotate_vector(double angle, double axis_x, double axis_y, double
 /*
  *
  */
-bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t *v_rotated);
+bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t **v_rotated);
 
 /*
  *
@@ -83,7 +83,7 @@ bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle,
 /*
  *
  */
-bool euler_from_axis_angle(double angle, double axis_x, double axis_y double axis_z, double *roll, double *pitch, double *yaw);
+bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double axis_z, double *roll, double *pitch, double *yaw);
 
 /*
  *
