@@ -6,6 +6,8 @@ chronological order.
 
 Changes
 -------
+Version 0.2.1.0:
+- Added rotations library for handling 3D rotations.
 Version 0.2.0.0:
 - Bug fixes to inverse computation
 - Inclusion of math functions on arrays and on complex valued items, including:

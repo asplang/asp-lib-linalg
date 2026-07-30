@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang='en'>
+
+  <head>
+
+    <meta name='keywords' content='Asp, Python, Script, Embedded'>
+    <link rel='stylesheet' href='styles.css'>
+
+    <title>Asp Linear Algebra Rotations Reference</title>
+
+  </head>
+
+  <body>
+
+    <center><big>Asp Linear Algebra Library - Rotations</big></center>
+
+    <p>
+    <li>
+      <a href='../index.html'>Other languages</a>
+    </li>
+    <li>
+      <a href='linalg.html'>Main Linear Algebra Reference</a>
+    </li>
+    </p>
+
+    <hr>
+
+    <h1>Asp Linear Algebra Rotations Reference</h1>
+
+    <h2>Introduction</h2>
+
+    <p>
+    This document provides details about the use and implementation of the linear
+    algebra library for 3D vector rotations 
+    for the Asp programming language. This library is maintained
+    in a separate git repository from the other Asp-library code, however it is
+    strongly encouraged that users consult that documentation as well.
+    </p>
+
+    <h3>A note to application developers</h3>
+
+    <p>
+    When incorporating script-callable functions into an application, the
+    developer has choices for how the functions will be made available to
+    scripts. By using <code>include</code> in the application specification
+    file (<q><span class='tt'>*.asps</span></q>), the functions appear in the
+    <code>sys</code> module and can be called by either specifying its name
+    alone or preceding the name with <q><code>sys.</code></q>. If
+    <code>import</code> is used instead, the functions appear in the specified
+    module, the name of which is either the base name of the spec file or the
+    <q><code>as</code></q> name). In this case, the module name must be used to
+    access the function.
+    </p>
+
+    <p>
+    When incorporating the library described in this document into
+    applications, it is highly recommended that developers <code>import</code>
+    them. Doing so will provide a common experience to script writers moving
+    between applications.
+    </p>
+
+    <h2>The library</h2>
+
+    <p>
+    The following sections cover both the scripting api of the linear algebra
+    library rotations extension as well as the backend implementation of the 
+    algorithms. This was written with the intention 
+    of being highly portable with minimal
+    requirements for external libraries. It does rely on the standard C
+    header files string.h and math.h, which can bloat the compiled size for
+    truly space limited applications. It also relies on the main linalg
+    library, though the linalg library does not rely on this sublibrary.
+    However, for most users, this should be
+    an acceptably small library to perform their math for robotics needs.
+    </p>
+
+    <h3>Library API</h3>
+
+    <p>
+    The following sections describe the api for the rotations additions
+    to the linear algebra library. These api's are intended to allow for
+    easy rotation of 3D vectors, and composing rotations.
+    </p>
+
+    <table>
+      <tr>
+        <th>Asp Rotations Library Syntax</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.rotate_vector(v, rot)</code></li>
+        </td>
+        <td>
+            Takes a vector <code>v</code> which is a 3 element array
+            which is either 1D or a 3x1 column vector and rotates it
+            by the rotation <code>rot</code>. This rotation can be of
+            any of the rotation representations*.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.as_euler(rot)</code></li>
+        </td>
+        <td>
+            Takes an input rotation <code>rot</code> and converts it
+            to the euler angle representation (in ZYX order).
+            The input rotation can be any rotation representation*.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.as_matrix(rot)</code></li>
+        </td>
+        <td>
+            Takes an input rotation <code>rot</code> and converts it
+            to a 3x3 rotation matrix.
+            The input rotation can be any rotation representation*.            
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.as_quat(rot)</code></li>
+        </td>
+        <td>
+            Takes an input rotation <code>rot</code> and converts it
+            to a unit quaternion.
+            The input rotation can be any rotation representation*.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.as_axisangle(rot)</code></li>
+        </td>
+        <td>
+            Takes an input rotation <code>rot</code> and converts it
+            to the axis angle representation.
+            The input rotation can be any rotation representation*.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.compose_rotations(rot1, rot2)</code></li>
+        </td>
+        <td>
+            Takes two rotations and composes them into a single rotation,
+            rotating in the order <code>rot1</code> followed by
+            <code>rot2</code>. If both rotations are represented as
+            matrices, the output will also be a matrix.
+            Else, the output will be given as a unit quaternion.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_add(quat1, quat2)</code></li>
+        </td>
+        <td>
+            Adds the two argument quaternions. The resulting 
+            quaternion is not guaranteed to be normalized.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_subtract(quat1, quat2)</code></li>
+        </td>
+        <td>
+            Subtracts the quaternions as <code>quat1 - quat2</code>.
+            The resulting quaternion is not guaranteed to be normalized.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_norm(quat)</code></li>
+        </td>
+        <td>
+            Computes the magnitude of the quaternion and returns a
+            floating point value with the result.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_normalize(quat)</code></li>
+        </td>
+        <td>
+            Normalizes the input quaternion and returns the normalized
+            quaternion. If the quaternion has zero norm, the resulting
+            quaternion will have all components as infinity.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_conj(quat)</code></li>
+        </td>
+        <td>
+            Computes and returns the conjugate of the quaternion.
+            The resulting quaternion is not guaranteed to be normalized.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_compose(quat1, quat2)</code></li>
+        </td>
+        <td>
+            Composes the two argument quaternions. This performs the
+            quaternion multiplication <code>quat2*quat1</code>. This
+            order is chosen to be consistent with the order of rotations,
+            where the composed quaternion is the result of rotating
+            by <code>quat1</code> followed by <code>quat2</code>.
+        </td>
+      </tr>
+      <tr>
+        <td>
+            <ul style='list-style-type:none; padding:0; margin:0'>
+            <li><code>rotations.quat_inv(quat)</code></li>
+        </td>
+        <td>
+            Computes the inverse quaternion that would take the
+            input quaternion <code>quat</code> to the identity
+            quaternion.
+        </td>
+      </tr>
+    </table>
+    <section style="font-size: 10px;">
+    <p>
+      *Rotation representations supported include Euler Angles (in ZYX order),
+      axis-angle, rotation matrix, and unit quaternions.
+    </p>
+    </section>
+
+    <h4>Rotation Representations</h4>
+
+    <h5>Euler Angles</h5>
+
+    <p>
+      Euler angles are currently only supported in ZYX order. In asp, they
+      can be represented as a 3-tuple with
+      (X rotation, Y rotation, Z rotation). Any 3-tuple that is passed
+      as a rotation is interpreted in this way.
+    </p>
+
+    <h5>Unit Quaternion</h5>
+
+    <p>
+      Unit quaternions are passed as 4-tuples in the order (real, i, j, k).
+      Any 4-tuple that is passed as a rotation is interpreted in this way.
+    </p>
+
+    <h5>Axis Angle</h5>
+
+    <p>
+      Axis-angle representations are supported as a 2-tuple containing the
+      angle and the axis. The axis is further broken down to a 3-tuple
+      as (x,y,z) components. The total result is (Axis, (x, y, z)).
+    </p>
+
+    <h5>Rotation Matrix</h5>
+
+    <p>
+      Rotation matrices are represented as a linear algebra array. These
+      must be a 3x3 matrix. They are not checked to be valid rotation matrices
+      when using <code>rotate_vector</code> or <code>compose_rotations</code>
+      but, the output rotations from rotations conversions are valid rotation
+      matrices.
+    </p>
+
+    <p>
+    Copyright (c) 2026 Canadensys Aerospace Corporation
+    </p>
+
+  </body>
+
+</html>
