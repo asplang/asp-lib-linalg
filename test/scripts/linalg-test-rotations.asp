@@ -31,8 +31,8 @@ print(quat_inverted)
 
 #Create a vector
 vector_1 = linalg.array([1,2,3])
-C_1 = linalg.array([[1,0,0],[0,cos(0.785398163397),-sin(0.785398163397)],[0,sin(0.785398163397),cos(0.785398163397)]])
-C_2 = linalg.array([[cos(0.785398163397),0,-sin(0.785398163397)],[0,1,0],[sin(0.785398163397),0,cos(0.785398163397)]])
+C_1 = linalg.array([[1,0,0],[0,0.707388,-0.707388],[0,0.707388,0.707388]])
+C_2 = linalg.array([[0.707388,0,-0.707388],[0,1,0],[0.707388,0,0.707388]])
 
 #Test rotating a vector by a matrix
 new_vector = rotations.rotate_vector(vector_1, C_1)
@@ -99,15 +99,15 @@ output_axis_angle = rotations.as_axisangle(C_1)
 print(output_axis_angle)
 
 #Test composing two quaternions
-output_quaternion = compose_rotations((1,1,1,1), (1,1,1,1))
+output_quaternion = rotations.compose_rotations((1,1,1,1), (1,1,1,1))
 print(output_quaternion)
 
 #Test composing two matrices
-output_matrix = compose_rotations(C_2,C_1)
+output_matrix = rotations.compose_rotations(C_2,C_1)
 print(linalg.array_to_list(output_matrix))
 
 #Test composing an axis_angle with an euler angle
-output_quaternion = compose_rotations((0.785,(1,1,1)), (0.785,0.5,0.2))
+output_quaternion = rotations.compose_rotations((0.785,(1,1,1)), (0.785,0.5,0.2))
 print(output_quaternion)
 
 print("Done")

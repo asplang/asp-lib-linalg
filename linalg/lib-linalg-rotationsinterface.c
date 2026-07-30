@@ -307,7 +307,7 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
      AspDataEntry **return_value)
 {
     /* Parse the rotation */
-    Rotation_t rotation_parsed;
+    Rotation_t rotation_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
@@ -340,7 +340,7 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
     }
 
     /* Based on the rotation type, compute the rotated vector and return the result. */
-    asp_array_t *rotated_vector;
+    asp_array_t *rotated_vector = NULL;
     if (rotation_parsed.type == ROTATION_TYPE_QUATERNION)
     {
         if (!quaternion_rotate_vector(rotation_parsed.data.quat, vector, &rotated_vector))
@@ -382,7 +382,10 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
     *return_value = AspNewAppPointerObject(engine, (int16_t)TYPE_ARRAY, rotated_vector, linalg_destructor);
     if (*return_value == NULL)
     {
-        myfree(rotated_vector);
+        if (rotated_vector != NULL)
+        {
+            myfree(rotated_vector);
+        }
         return AspRunResult_OutOfDataMemory;
     }
 
@@ -395,14 +398,14 @@ ASP_LIB_API AspRunResult AspLib_as_euler
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return an euler_angle representation
-    Rotation_t rotation_parsed;
+    Rotation_t rotation_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_EULER_ANGLES;
 
     bool conversion_result = false;
@@ -446,14 +449,14 @@ ASP_LIB_API AspRunResult AspLib_as_matrix
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return a matrix representation
-    Rotation_t rotation_parsed;
+    Rotation_t rotation_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_MATRIX;
 
     bool conversion_result = false;
@@ -503,14 +506,14 @@ ASP_LIB_API AspRunResult AspLib_as_quat
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return a quaternion representation
-    Rotation_t rotation_parsed;
+    Rotation_t rotation_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
 
     bool conversion_result = false;
@@ -555,14 +558,14 @@ ASP_LIB_API AspRunResult AspLib_as_axisangle
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return an axis_angle representation
-    Rotation_t rotation_parsed;
+    Rotation_t rotation_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_AXIS_ANGLE;
 
     bool conversion_result = false;
@@ -608,20 +611,20 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
      AspDataEntry **return_value)
 {
     //Parse the input rotations and compose them in the order rotation 1 then rotation 2
-    Rotation_t rotation1_parsed;
+    Rotation_t rotation1_parsed = {0};
     AspRunResult parse_result = Parse_Rotation(engine, rot1, &rotation1_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
-    Rotation_t rotation2_parsed;
+    Rotation_t rotation2_parsed = {0};
     parse_result = Parse_Rotation(engine, rot2, &rotation2_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation ={0};
     //If both are quaternions, compose
     //If both are matrices, compose
     //Else, convert both to quaternions and compose
@@ -629,6 +632,7 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
     {
         outputRotation.type = ROTATION_TYPE_QUATERNION;
         outputRotation.data.quat = quaternion_product(rotation2_parsed.data.quat, rotation1_parsed.data.quat);
+        outputRotation.data.quat = quaternion_normalize(outputRotation.data.quat);
     }
     else if (rotation1_parsed.type == ROTATION_TYPE_MATRIX && rotation2_parsed.type == ROTATION_TYPE_MATRIX)
     {
@@ -646,8 +650,8 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
     else
     {
         bool conversion_result = false;
-        Rotation_t first_rotation;
-        Rotation_t second_rotation;
+        Rotation_t first_rotation = {0};
+        Rotation_t second_rotation = {0};
         first_rotation.type = ROTATION_TYPE_QUATERNION;
         second_rotation.type = ROTATION_TYPE_QUATERNION;
         switch(rotation1_parsed.type)
@@ -698,6 +702,7 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
 
         outputRotation.type = ROTATION_TYPE_QUATERNION;
         outputRotation.data.quat = quaternion_product(second_rotation.data.quat, first_rotation.data.quat);
+        outputRotation.data.quat = quaternion_normalize(outputRotation.data.quat);
     }
 
     parse_result = Return_Rotation(engine, return_value, outputRotation);
@@ -720,13 +725,13 @@ ASP_LIB_API AspRunResult AspLib_quat_add
      AspDataEntry **return_value)
 {
     //Ensure the two quaternions are 4 element tuples and then add them
-    Rotation_t quaternion_1;
+    Rotation_t quaternion_1 = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
-    Rotation_t quaternion_2;
+    Rotation_t quaternion_2 = {0};
     parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
@@ -738,7 +743,7 @@ ASP_LIB_API AspRunResult AspLib_quat_add
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation ={0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_add(quaternion_1.data.quat, quaternion_2.data.quat);
 
@@ -762,13 +767,13 @@ ASP_LIB_API AspRunResult AspLib_quat_subtract
      AspDataEntry **return_value)
 {
     //Ensure the two quaternions are 4 element tuples and then subtract them
-    Rotation_t quaternion_1;
+    Rotation_t quaternion_1 = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
-    Rotation_t quaternion_2;
+    Rotation_t quaternion_2 = {0};
     parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
@@ -780,7 +785,7 @@ ASP_LIB_API AspRunResult AspLib_quat_subtract
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_subtract(quaternion_1.data.quat, quaternion_2.data.quat);
 
@@ -803,7 +808,7 @@ ASP_LIB_API AspRunResult AspLib_quat_norm
      AspDataEntry **return_value)
 {
     //Ensure the quaternion is a 4 element tuple and then compute the norm
-    Rotation_t quaternion;
+    Rotation_t quaternion = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
@@ -832,7 +837,7 @@ ASP_LIB_API AspRunResult AspLib_quat_normalize
      AspDataEntry **return_value)
 {
     //Ensure the quaternion is a 4 element tuple and then normalize it
-    Rotation_t quaternion;
+    Rotation_t quaternion = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
@@ -844,7 +849,7 @@ ASP_LIB_API AspRunResult AspLib_quat_normalize
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_normalize(quaternion.data.quat);
 
@@ -867,7 +872,7 @@ ASP_LIB_API AspRunResult AspLib_quat_conj
      AspDataEntry **return_value)
 {
     //Ensure the quaternion is a 4 element tuple and then return the conjugate
-    Rotation_t quaternion;
+    Rotation_t quaternion = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
@@ -879,7 +884,7 @@ ASP_LIB_API AspRunResult AspLib_quat_conj
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_conjugate(quaternion.data.quat);
 
@@ -903,13 +908,13 @@ ASP_LIB_API AspRunResult AspLib_quat_compose
      AspDataEntry **return_value)
 {
     //Ensure the 2 quaternions are 4 element tuples and then compose them
-    Rotation_t quaternion_1;
+    Rotation_t quaternion_1 = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
-    Rotation_t quaternion_2;
+    Rotation_t quaternion_2 = {0};
     parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
@@ -921,7 +926,7 @@ ASP_LIB_API AspRunResult AspLib_quat_compose
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_product(quaternion_2.data.quat, quaternion_1.data.quat);
 
@@ -944,7 +949,7 @@ ASP_LIB_API AspRunResult AspLib_quat_inv
      AspDataEntry **return_value)
 {
     //Ensure the quaternion is a 4 element tuple and then compute its inverse
-    Rotation_t quaternion;
+    Rotation_t quaternion = {0};
     AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
@@ -956,7 +961,7 @@ ASP_LIB_API AspRunResult AspLib_quat_inv
         return AspRunResult_Application;
     }
 
-    Rotation_t outputRotation;
+    Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_QUATERNION;
     outputRotation.data.quat = quaternion_inverse(quaternion.data.quat);
 

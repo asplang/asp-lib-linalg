@@ -168,9 +168,9 @@ bool matrix_rotate_vector(const asp_array_t *rotation_matrix, const asp_array_t 
     /* Create output vector. */
     if (!asp_array_multiply(rotation_matrix, v, v_rotated))
     {
-        if (*v_rotated != NULL)
+        if ((*v_rotated) != NULL)
         {
-            myfree(*v_rotated);
+            myfree((*v_rotated));
         }
         return false;
     }
@@ -383,6 +383,7 @@ bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double ax
     {
         return false;
     }
+    return true;
 }
 
 bool quaternion_from_rotation_matrix(const asp_array_t *rotation_matrix, quaternion_t *q)
