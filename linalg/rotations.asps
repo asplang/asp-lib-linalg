@@ -13,18 +13,18 @@ lib
 #       - Euler angles are represented as a tuple of 3 numeric values, in ZYX order of rotation 
 #       - Quaternions are represented as a tuple of 4 numeric values as (qw, qi, qj, qk) 
 
-def rotate_vector(v, rot) = AspLib_rotate_vector
+def rotate_vector(v, rot, seq='XYZ') = AspLib_rotate_vector
 
-def as_euler(rot) = AspLib_as_euler
+def as_euler(rot, seq='XYZ') = AspLib_as_euler
 
-def as_matrix(rot) = AspLib_as_matrix
+def as_matrix(rot, seq='XYZ') = AspLib_as_matrix
 
-def as_quat(rot) = AspLib_as_quat
+def as_quat(rot, seq='XYZ') = AspLib_as_quat
 
-def as_axisangle(rot) = AspLib_as_axisangle
+def as_axisangle(rot, seq='XYZ') = AspLib_as_axisangle
 
 #This assumes the rotations are applied in the order rot1 then rot2
-def compose_rotations(rot1, rot2) = AspLib_compose_rotations
+def compose_rotations(rot1, rot2, seq1='XYZ', seq2='XYZ') = AspLib_compose_rotations
 
 #These functions take two quaternions represented as tuples each with 4 numeric values and performs the relevant operation on them, returning a new quaternion which is the result.
 def quat_add(quat1, quat2) = AspLib_quat_add
@@ -34,4 +34,3 @@ def quat_normalize(quat) = AspLib_quat_normalize
 def quat_conj(quat) = AspLib_quat_conj
 def quat_compose(quat1, quat2) = AspLib_quat_compose
 def quat_inv(quat) = AspLib_quat_inv
-

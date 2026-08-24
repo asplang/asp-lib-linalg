@@ -13,9 +13,11 @@
 /***********************************************/
 typedef struct
 {
-    double x;
-    double y;
-    double z;
+    double t1;
+    double t2;
+    double t3;
+    uint8_t seq[3];
+    bool extrinsic;
 } euler_angles_t;
 
 typedef struct
@@ -50,14 +52,116 @@ typedef struct
     Rotation_Data_t data;
 } Rotation_t;
 
-static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, Rotation_t *c_rot);
+static AspRunResult Parse_EulerSequence(AspEngine *engine, AspDataEntry *seq, uint8_t *seq_out, bool *extrinsic);
+static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, AspDataEntry *seq, Rotation_t *c_rot);
 static AspRunResult Return_Rotation(AspEngine *engine, AspDataEntry **return_value, Rotation_t rot);
 
 /***********************************************/
 /*      Static Function Definitions            */
 /***********************************************/
+static AspRunResult Parse_EulerSequence(AspEngine *engine, AspDataEntry *seq, uint8_t *seq_out, bool *extrinsic)
+{
+    if (seq_out == NULL || extrinsic == NULL)
+    {
+        return AspRunResult_Application;
+    }
 
-static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, Rotation_t *c_rot)
+    /* The sequence is a 3 character string, which if all values are caps it's an intrinsic rotation and if they're lower case it's extrinsic. */
+    if (AspIsString(seq))
+    {
+        int32_t num_characters = 0;
+        AspRunResult count_result = AspCount(engine, seq, &num_characters);
+        if (count_result != AspRunResult_OK)
+        {
+            return count_result;
+        }
+        if (num_characters != 3)
+        {
+            return AspRunResult_UnexpectedType;
+        }
+
+        size_t num_chars = 0;
+        char sequence_string[8] = {0};
+        if (!AspStringValue(engine, seq, &num_chars, sequence_string, 0, sizeof(sequence_string)))
+        {
+            return AspRunResult_Application;
+        }
+
+        /* Start assuming the extrinsic value is false (all lower case values).
+           If an upper case value is present, then we set this to true.*/
+        *extrinsic = false;
+        /* The characters can be x,y,z,X,Y,Z, they must either all be caps or none of them caps, and they must be different from the previous one */
+        for (int chrnum = 0; chrnum < num_chars; chrnum++)
+        {
+            switch(sequence_string[chrnum])
+            {
+                case 'X':
+                    if (*extrinsic == true)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    seq_out[chrnum] = 1;
+                    break;
+                case 'Y':
+                    if (*extrinsic == true)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    seq_out[chrnum] = 2;
+                    break;
+                case 'Z':
+                    if (*extrinsic == true)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    seq_out[chrnum] = 3;
+                    break;
+                case 'x':
+                    if (*extrinsic == false && chrnum > 0)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    *extrinsic = true;
+                    seq_out[chrnum] = 1;
+                    break;
+                case 'y':
+                    if (*extrinsic == false && chrnum > 0)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    *extrinsic = true;
+                    seq_out[chrnum] = 2;
+                    break;
+                case 'z':
+                    if (*extrinsic == false && chrnum > 0)
+                    {
+                        return AspRunResult_Application;
+                    }
+                    *extrinsic = true;
+                    seq_out[chrnum] = 3;
+                    break;
+                default:
+                    return AspRunResult_Application;
+            }
+            /* If the sequence has two of the same axis in a row flag an error. */
+            if (chrnum > 0)
+            {
+                if (seq_out[chrnum - 1] == seq_out[chrnum])
+                {
+                    return AspRunResult_Application;
+                }
+            }
+        }
+    }
+    else
+    {
+        return AspRunResult_UnexpectedType;
+    }
+
+    return AspRunResult_OK;
+}
+
+static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, AspDataEntry *seq, Rotation_t *c_rot)
 {
     if (rot == NULL || c_rot == NULL)
     {
@@ -68,7 +172,7 @@ static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, Rotatio
     /* Check if the dataentry holds:
        - A tuple with 4 numbers -> this is a quaternion
        - A 2-tuple holding 1 number and another 3-tuple -> this is axis_angle (angle, (axis_x, axis_y, axis_z))
-       - A 3-tuple holding 3 euler angles in ZYX order
+       - A 3-tuple holding 3 euler angles with the order specified by the *seq variable. If seq is not populated or doesn't contain a valid sequence of 3 angles, then error out.
        - An AppPointerObject with an AspArray of shape 3x3 -> this is a rotation matrix
     */
     if (AspIsTuple(rot))
@@ -111,15 +215,15 @@ static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, Rotatio
             if (AspIsNumeric(AspElement(engine,rot,0)) && AspIsNumeric(AspElement(engine,rot,1)) && AspIsNumeric(AspElement(engine,rot,2)))
             {
                 c_rot->type = ROTATION_TYPE_EULER_ANGLES;
-                if (!AspFloatValue(AspElement(engine,rot,0), &c_rot->data.euler.x))
+                if (!AspFloatValue(AspElement(engine,rot,0), &c_rot->data.euler.t1))
                 {
                     return AspRunResult_UnexpectedType;
                 }
-                if (!AspFloatValue(AspElement(engine,rot,1), &c_rot->data.euler.y))
+                if (!AspFloatValue(AspElement(engine,rot,1), &c_rot->data.euler.t2))
                 {
                     return AspRunResult_UnexpectedType;
                 }
-                if (!AspFloatValue(AspElement(engine,rot,2), &c_rot->data.euler.z))
+                if (!AspFloatValue(AspElement(engine,rot,2), &c_rot->data.euler.t3))
                 {
                     return AspRunResult_UnexpectedType;
                 }
@@ -128,6 +232,13 @@ static AspRunResult Parse_Rotation(AspEngine *engine, AspDataEntry *rot, Rotatio
             {
                 /* This is not a valid rotation representation. */
                 return AspRunResult_UnexpectedType;
+            }
+
+            /* Parse the sequence for the euler angles. */
+            AspRunResult parse_seq_result = Parse_EulerSequence(engine, seq, c_rot->data.euler.seq, &c_rot->data.euler.extrinsic);
+            if (parse_seq_result != AspRunResult_OK)
+            {
+                return parse_seq_result;
             }
         }
         else if (num_tuple_elements == 2)
@@ -243,15 +354,15 @@ static AspRunResult Return_Rotation(AspEngine *engine, AspDataEntry **return_val
         case ROTATION_TYPE_EULER_ANGLES:
         {
             //Create a 3-typle with euler parameters
-            AspDataEntry *e_x = AspNewFloat(engine, rot.data.euler.x);
-            AspDataEntry *e_y = AspNewFloat(engine, rot.data.euler.y);
-            AspDataEntry *e_z = AspNewFloat(engine, rot.data.euler.z);
+            AspDataEntry *e_t1 = AspNewFloat(engine, rot.data.euler.t1);
+            AspDataEntry *e_t2 = AspNewFloat(engine, rot.data.euler.t2);
+            AspDataEntry *e_t3 = AspNewFloat(engine, rot.data.euler.t3);
             *return_value = AspNewTuple(engine);
-            if (e_x == NULL || e_y == NULL || e_z == NULL ||
+            if (e_t1 == NULL || e_t2 == NULL || e_t3 == NULL ||
                 *return_value == NULL ||
-                !AspTupleAppend(engine, *return_value, e_x, true) ||
-                !AspTupleAppend(engine, *return_value, e_y, true) ||
-                !AspTupleAppend(engine, *return_value, e_z, true))
+                !AspTupleAppend(engine, *return_value, e_t1, true) ||
+                !AspTupleAppend(engine, *return_value, e_t2, true) ||
+                !AspTupleAppend(engine, *return_value, e_t3, true))
             {
                 return AspRunResult_OutOfDataMemory;
             }
@@ -304,11 +415,12 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
     (AspEngine *engine,
      AspDataEntry *v,
      AspDataEntry *rot,
+     AspDataEntry *seq,
      AspDataEntry **return_value)
 {
     /* Parse the rotation */
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -351,7 +463,7 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
     }
     else if (rotation_parsed.type == ROTATION_TYPE_EULER_ANGLES)
     {
-        if (!euler_rotate_vector(rotation_parsed.data.euler.x,rotation_parsed.data.euler.y,rotation_parsed.data.euler.z, vector, &rotated_vector))
+        if (!euler_rotate_vector(rotation_parsed.data.euler.t1, rotation_parsed.data.euler.t2, rotation_parsed.data.euler.t3, vector, rotation_parsed.data.euler.seq, rotation_parsed.data.euler.extrinsic, &rotated_vector))
         {
             /* Failed to rotate the vector. */
             return AspRunResult_Application;
@@ -395,11 +507,12 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
 ASP_LIB_API AspRunResult AspLib_as_euler
     (AspEngine *engine,
      AspDataEntry *rot,
+     AspDataEntry *seq,
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return an euler_angle representation
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -408,23 +521,28 @@ ASP_LIB_API AspRunResult AspLib_as_euler
     Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_EULER_ANGLES;
 
+    parse_result = Parse_EulerSequence(engine, seq, outputRotation.data.euler.seq, &outputRotation.data.euler.extrinsic);
+    if (parse_result != AspRunResult_OK)
+    {
+        return parse_result;
+    }
+
     bool conversion_result = false;
+    quaternion_t temp_quat;
     switch (rotation_parsed.type)
     {
         case ROTATION_TYPE_QUATERNION:
-            conversion_result = euler_from_quaternion(rotation_parsed.data.quat, &outputRotation.data.euler.x, &outputRotation.data.euler.y, &outputRotation.data.euler.z);
+            conversion_result = euler_from_quaternion(rotation_parsed.data.quat, &outputRotation.data.euler.t1, &outputRotation.data.euler.t2, &outputRotation.data.euler.t3, outputRotation.data.euler.seq, outputRotation.data.euler.extrinsic);
             break;
         case ROTATION_TYPE_EULER_ANGLES:
-            conversion_result = true;
-            outputRotation.data.euler.x = rotation_parsed.data.euler.x;
-            outputRotation.data.euler.x = rotation_parsed.data.euler.y;
-            outputRotation.data.euler.x = rotation_parsed.data.euler.z;
+            conversion_result = quaternion_from_euler(rotation_parsed.data.euler.t1, rotation_parsed.data.euler.t2, rotation_parsed.data.euler.t3, &temp_quat, rotation_parsed.data.euler.seq, rotation_parsed.data.euler.extrinsic);
+            conversion_result = conversion_result && euler_from_quaternion(temp_quat, &outputRotation.data.euler.t1, &outputRotation.data.euler.t2, &outputRotation.data.euler.t1, outputRotation.data.euler.seq, outputRotation.data.euler.extrinsic);
             break;
         case ROTATION_TYPE_AXIS_ANGLE:
-            conversion_result = euler_from_axis_angle(rotation_parsed.data.axis_angle.angle, rotation_parsed.data.axis_angle.x, rotation_parsed.data.axis_angle.y, rotation_parsed.data.axis_angle.z, &outputRotation.data.euler.x, &outputRotation.data.euler.y, &outputRotation.data.euler.z);
+            conversion_result = euler_from_axis_angle(rotation_parsed.data.axis_angle.angle, rotation_parsed.data.axis_angle.x, rotation_parsed.data.axis_angle.y, rotation_parsed.data.axis_angle.z, outputRotation.data.euler.seq, outputRotation.data.euler.extrinsic, &outputRotation.data.euler.t1, &outputRotation.data.euler.t2, &outputRotation.data.euler.t3);
             break;
         case ROTATION_TYPE_MATRIX:
-            conversion_result = euler_from_rotation_matrix(rotation_parsed.data.matrix, &outputRotation.data.euler.x, &outputRotation.data.euler.y, &outputRotation.data.euler.z);
+            conversion_result = euler_from_rotation_matrix(rotation_parsed.data.matrix, &outputRotation.data.euler.t1, &outputRotation.data.euler.t2, &outputRotation.data.euler.t3, outputRotation.data.euler.seq, outputRotation.data.euler.extrinsic);
             break;
         default:
             return AspRunResult_Application;
@@ -446,11 +564,12 @@ ASP_LIB_API AspRunResult AspLib_as_euler
 ASP_LIB_API AspRunResult AspLib_as_matrix
     (AspEngine *engine,
      AspDataEntry *rot,
+     AspDataEntry *seq,
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return a matrix representation
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -466,7 +585,7 @@ ASP_LIB_API AspRunResult AspLib_as_matrix
             conversion_result = rotation_matrix_from_quaternion(rotation_parsed.data.quat, &outputRotation.data.matrix);
             break;
         case ROTATION_TYPE_EULER_ANGLES:
-            conversion_result = rotation_matrix_from_euler(rotation_parsed.data.euler.x, rotation_parsed.data.euler.y, rotation_parsed.data.euler.z, &outputRotation.data.matrix);
+            conversion_result = rotation_matrix_from_euler(rotation_parsed.data.euler.t1, rotation_parsed.data.euler.t2, rotation_parsed.data.euler.t3, &outputRotation.data.matrix, rotation_parsed.data.euler.seq, rotation_parsed.data.euler.extrinsic);
             break;
         case ROTATION_TYPE_AXIS_ANGLE:
             conversion_result = rotation_matrix_from_axis_angle(rotation_parsed.data.axis_angle.angle, rotation_parsed.data.axis_angle.x, rotation_parsed.data.axis_angle.y, rotation_parsed.data.axis_angle.z, &outputRotation.data.matrix);
@@ -503,11 +622,12 @@ ASP_LIB_API AspRunResult AspLib_as_matrix
 ASP_LIB_API AspRunResult AspLib_as_quat
     (AspEngine *engine,
      AspDataEntry *rot,
+     AspDataEntry *seq,
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return a quaternion representation
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -527,7 +647,7 @@ ASP_LIB_API AspRunResult AspLib_as_quat
             outputRotation.data.quat.k = rotation_parsed.data.quat.k;
             break;
         case ROTATION_TYPE_EULER_ANGLES:
-            conversion_result = quaternion_from_euler(rotation_parsed.data.euler.x, rotation_parsed.data.euler.y, rotation_parsed.data.euler.z, &outputRotation.data.quat);
+            conversion_result = quaternion_from_euler(rotation_parsed.data.euler.t1, rotation_parsed.data.euler.t2, rotation_parsed.data.euler.t3, &outputRotation.data.quat, rotation_parsed.data.euler.seq, rotation_parsed.data.euler.extrinsic);
             break;
         case ROTATION_TYPE_AXIS_ANGLE:
             conversion_result = quaternion_from_axis_angle(rotation_parsed.data.axis_angle.angle, rotation_parsed.data.axis_angle.x, rotation_parsed.data.axis_angle.y, rotation_parsed.data.axis_angle.z, &outputRotation.data.quat);
@@ -555,11 +675,12 @@ ASP_LIB_API AspRunResult AspLib_as_quat
 ASP_LIB_API AspRunResult AspLib_as_axisangle
     (AspEngine *engine,
      AspDataEntry *rot,
+     AspDataEntry *seq,
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return an axis_angle representation
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -575,7 +696,7 @@ ASP_LIB_API AspRunResult AspLib_as_axisangle
             conversion_result = axis_angle_from_quaternion(rotation_parsed.data.quat, &outputRotation.data.axis_angle.angle, &outputRotation.data.axis_angle.x, &outputRotation.data.axis_angle.y, &outputRotation.data.axis_angle.z);
             break;
         case ROTATION_TYPE_EULER_ANGLES:
-            conversion_result = axis_angle_from_euler(rotation_parsed.data.euler.x, rotation_parsed.data.euler.y, rotation_parsed.data.euler.z, &outputRotation.data.axis_angle.angle, &outputRotation.data.axis_angle.x, &outputRotation.data.axis_angle.y, &outputRotation.data.axis_angle.z);
+            conversion_result = axis_angle_from_euler(rotation_parsed.data.euler.t1, rotation_parsed.data.euler.t2, rotation_parsed.data.euler.t3, rotation_parsed.data.euler.seq, rotation_parsed.data.euler.extrinsic, &outputRotation.data.axis_angle.angle, &outputRotation.data.axis_angle.x, &outputRotation.data.axis_angle.y, &outputRotation.data.axis_angle.z);
             break;
         case ROTATION_TYPE_AXIS_ANGLE:
             conversion_result = true;
@@ -608,17 +729,19 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
     (AspEngine *engine,
      AspDataEntry *rot1,
      AspDataEntry *rot2,
+     AspDataEntry *seq1,
+     AspDataEntry *seq2,
      AspDataEntry **return_value)
 {
     //Parse the input rotations and compose them in the order rotation 1 then rotation 2
     Rotation_t rotation1_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot1, &rotation1_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot1, seq1, &rotation1_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
     Rotation_t rotation2_parsed = {0};
-    parse_result = Parse_Rotation(engine, rot2, &rotation2_parsed);
+    parse_result = Parse_Rotation(engine, rot2, seq2, &rotation2_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -661,7 +784,7 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
                 first_rotation.data.quat = rotation1_parsed.data.quat;
                 break;
             case ROTATION_TYPE_EULER_ANGLES:
-                conversion_result = quaternion_from_euler(rotation1_parsed.data.euler.x, rotation1_parsed.data.euler.y, rotation1_parsed.data.euler.z, &first_rotation.data.quat);
+                conversion_result = quaternion_from_euler(rotation1_parsed.data.euler.t1, rotation1_parsed.data.euler.t2, rotation1_parsed.data.euler.t3, &first_rotation.data.quat, rotation1_parsed.data.euler.seq, rotation1_parsed.data.euler.extrinsic);
                 break;
             case ROTATION_TYPE_AXIS_ANGLE:
                 conversion_result = quaternion_from_axis_angle(rotation1_parsed.data.axis_angle.angle, rotation1_parsed.data.axis_angle.x, rotation1_parsed.data.axis_angle.y, rotation1_parsed.data.axis_angle.z, &first_rotation.data.quat);
@@ -684,7 +807,7 @@ ASP_LIB_API AspRunResult AspLib_compose_rotations
                 second_rotation.data.quat = rotation2_parsed.data.quat;
                 break;
             case ROTATION_TYPE_EULER_ANGLES:
-                conversion_result = quaternion_from_euler(rotation2_parsed.data.euler.x, rotation2_parsed.data.euler.y, rotation2_parsed.data.euler.z, &second_rotation.data.quat);
+                conversion_result = quaternion_from_euler(rotation2_parsed.data.euler.t1, rotation2_parsed.data.euler.t2, rotation2_parsed.data.euler.t3, &second_rotation.data.quat, rotation2_parsed.data.euler.seq, rotation2_parsed.data.euler.extrinsic);
                 break;
             case ROTATION_TYPE_AXIS_ANGLE:
                 conversion_result = quaternion_from_axis_angle(rotation2_parsed.data.axis_angle.angle, rotation2_parsed.data.axis_angle.x, rotation2_parsed.data.axis_angle.y, rotation2_parsed.data.axis_angle.z, &second_rotation.data.quat);
@@ -726,13 +849,13 @@ ASP_LIB_API AspRunResult AspLib_quat_add
 {
     //Ensure the two quaternions are 4 element tuples and then add them
     Rotation_t quaternion_1 = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
+    AspRunResult parse_result = Parse_Rotation(engine, quat1, NULL, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
     Rotation_t quaternion_2 = {0};
-    parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
+    parse_result = Parse_Rotation(engine, quat2, NULL, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -768,13 +891,13 @@ ASP_LIB_API AspRunResult AspLib_quat_subtract
 {
     //Ensure the two quaternions are 4 element tuples and then subtract them
     Rotation_t quaternion_1 = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
+    AspRunResult parse_result = Parse_Rotation(engine, quat1, NULL, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
     Rotation_t quaternion_2 = {0};
-    parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
+    parse_result = Parse_Rotation(engine, quat2, NULL, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -809,7 +932,7 @@ ASP_LIB_API AspRunResult AspLib_quat_norm
 {
     //Ensure the quaternion is a 4 element tuple and then compute the norm
     Rotation_t quaternion = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
+    AspRunResult parse_result = Parse_Rotation(engine, quat, NULL, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -838,7 +961,7 @@ ASP_LIB_API AspRunResult AspLib_quat_normalize
 {
     //Ensure the quaternion is a 4 element tuple and then normalize it
     Rotation_t quaternion = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
+    AspRunResult parse_result = Parse_Rotation(engine, quat, NULL, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -873,7 +996,7 @@ ASP_LIB_API AspRunResult AspLib_quat_conj
 {
     //Ensure the quaternion is a 4 element tuple and then return the conjugate
     Rotation_t quaternion = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
+    AspRunResult parse_result = Parse_Rotation(engine, quat, NULL, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -909,13 +1032,13 @@ ASP_LIB_API AspRunResult AspLib_quat_compose
 {
     //Ensure the 2 quaternions are 4 element tuples and then compose them
     Rotation_t quaternion_1 = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat1, &quaternion_1);
+    AspRunResult parse_result = Parse_Rotation(engine, quat1, NULL, &quaternion_1);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
     }
     Rotation_t quaternion_2 = {0};
-    parse_result = Parse_Rotation(engine, quat2, &quaternion_2);
+    parse_result = Parse_Rotation(engine, quat2, NULL, &quaternion_2);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -950,7 +1073,7 @@ ASP_LIB_API AspRunResult AspLib_quat_inv
 {
     //Ensure the quaternion is a 4 element tuple and then compute its inverse
     Rotation_t quaternion = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, quat, &quaternion);
+    AspRunResult parse_result = Parse_Rotation(engine, quat, NULL, &quaternion);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;

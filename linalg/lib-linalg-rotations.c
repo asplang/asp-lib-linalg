@@ -232,17 +232,17 @@ bool axis_angle_rotate_vector(double angle, double axis_x, double axis_y, double
     return true;
 }
 
-bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_t *v, asp_array_t **v_rotated)
+bool euler_rotate_vector(double theta_1, double theta_2, double theta_3, const asp_array_t *v, uint8_t *seq, bool extrinsic, asp_array_t **v_rotated)
 {
     /* Check for valid input vector. */
-    if ( v == NULL || (v_rotated == NULL) || (v->row_count != 3) || (v->column_count !=0 && v->column_count != 1))
+    if ( seq == NULL || v == NULL || (v_rotated == NULL) || (v->row_count != 3) || (v->column_count !=0 && v->column_count != 1))
     {
         return false;
     }
 
     /* Create rotation matrix. */
     asp_array_t *rotation_matrix = NULL;
-    if (!rotation_matrix_from_euler(roll, pitch, yaw, &rotation_matrix))
+    if (!rotation_matrix_from_euler(theta_1, theta_2, theta_3, &rotation_matrix, seq, extrinsic))
     {
         if (rotation_matrix != NULL)
         {
@@ -268,47 +268,254 @@ bool euler_rotate_vector(double roll, double pitch, double yaw, const asp_array_
     return true;
 }
 
-bool quaternion_from_euler(double roll, double pitch, double yaw, quaternion_t *q)
+bool quaternion_from_euler(double theta_1, double theta_2, double theta_3, quaternion_t *q, uint8_t *seq, bool extrinsic)
 {
-    /* In ZYX order. */
-    if (q == NULL)
+    if (q == NULL || seq == NULL)
     {
         return false;
     }
-    double half_roll = roll/2.0f;
-    double half_pitch = pitch/2.0f;
-    double half_yaw = yaw/2.0f;
 
-    q->r = cos(half_yaw)*cos(half_pitch)*cos(half_roll) + sin(half_yaw)*sin(half_pitch)*sin(half_roll);
-    q->i = cos(half_yaw)*cos(half_pitch)*sin(half_roll) - sin(half_yaw)*sin(half_pitch)*cos(half_roll);
-    q->j = cos(half_yaw)*sin(half_pitch)*cos(half_roll) + sin(half_yaw)*cos(half_pitch)*sin(half_roll);
-    q->k = sin(half_yaw)*cos(half_pitch)*cos(half_roll) - cos(half_yaw)*sin(half_pitch)*sin(half_roll);
+    /* Swap the order if extrinsic */
+    if (!extrinsic)
+    {
+        uint8_t temp = seq[0];
+        seq[0] = seq[2];
+        seq[2] = temp;
+    }
+
+    double half_t1 = theta_1/2.0f;
+    double half_t2 = theta_2/2.0f;
+    double half_t3 = theta_3/2.0f;
+
+    if (seq[0] == 1 && seq[1] == 2 && seq[2] == 3)
+    {
+        q->r = sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = -sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+        q->j = sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+        q->k = sin(half_t1)*cos(half_t2)*cos(half_t3) - sin(half_t2)*sin(half_t3)*cos(half_t1);
+    }
+    else if (seq[0] == 1 && seq[1] == 3 && seq[2] == 2)
+    {
+        q->r = -sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+        q->j = sin(half_t1)*cos(half_t2)*cos(half_t3) + sin(half_t2)*sin(half_t3)*cos(half_t1);
+        q->k = -sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+    }
+    else if (seq[0] == 2 && seq[1] == 1 && seq[2] == 3)
+    {
+        q->r = -sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = -sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+        q->j = sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+        q->k = sin(half_t1)*cos(half_t2)*cos(half_t3) + sin(half_t2)*sin(half_t3)*cos(half_t1);
+    }
+    else if (seq[0] == 2 && seq[1] == 3 && seq[2] == 1)
+    {
+        q->r = sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = sin(half_t1)*cos(half_t2)*cos(half_t3) - sin(half_t2)*sin(half_t3)*cos(half_t1);
+        q->j = -sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+        q->k = sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+    }
+    else if (seq[0] == 3 && seq[1] == 1 && seq[2] == 2)
+    {
+        q->r = sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+        q->j = sin(half_t1)*cos(half_t2)*cos(half_t3) - sin(half_t2)*sin(half_t3)*cos(half_t1);
+        q->k = -sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+    }
+    else if (seq[0] == 3 && seq[1] == 2 && seq[2] == 1)
+    {
+        q->r = -sin(half_t1)*sin(half_t2)*sin(half_t3) + cos(half_t1)*cos(half_t2)*cos(half_t3);
+        q->i = sin(half_t1)*cos(half_t2)*cos(half_t3) + sin(half_t2)*sin(half_t3)*cos(half_t1);
+        q->j = -sin(half_t1)*sin(half_t3)*cos(half_t2) + sin(half_t2)*cos(half_t1)*cos(half_t3);
+        q->k = sin(half_t1)*sin(half_t2)*cos(half_t3) + sin(half_t3)*cos(half_t1)*cos(half_t2);
+    }
+    else if (seq[0] == 1 && seq[1] == 2 && seq[2] == 1)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = cos(half_t2)*sin(half_t1 + half_t3);
+        q->j = sin(half_t2)*cos(half_t1 - half_t3);
+        q->k = sin(half_t2)*sin(half_t1 - half_t3);
+    }
+    else if (seq[0] == 1 && seq[1] == 3 && seq[2] == 1)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = cos(half_t2)*sin(half_t1 + half_t3);
+        q->j = -sin(half_t2)*sin(half_t1 - half_t3);
+        q->k = sin(half_t2)*cos(half_t1 - half_t3);
+    }
+    else if (seq[0] == 2 && seq[1] == 1 && seq[2] == 2)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = sin(half_t2)*cos(half_t1 - half_t3);
+        q->j = cos(half_t2)*sin(half_t1 + half_t3);
+        q->k = -sin(half_t2)*sin(half_t1 - half_t3);
+    }
+    else if (seq[0] == 2 && seq[1] == 3 && seq[2] == 2)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = sin(half_t2)*sin(half_t1 - half_t3);
+        q->j = cos(half_t2)*sin(half_t1 + half_t3);
+        q->k = sin(half_t2)*cos(half_t1 - half_t3);
+    }
+    else if (seq[0] == 3 && seq[1] == 1 && seq[2] == 3)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = sin(half_t2)*cos(half_t1 - half_t3);
+        q->j = sin(half_t2)*sin(half_t1 - half_t3);
+        q->k = cos(half_t2)*sin(half_t1 + half_t3);
+    }
+    else if (seq[0] == 3 && seq[1] == 2 && seq[2] == 3)
+    {
+        q->r = cos(half_t2)*cos(half_t1 + half_t3);
+        q->i = -sin(half_t2)*sin(half_t1 - half_t3);
+        q->j = sin(half_t2)*cos(half_t1 - half_t3);
+        q->k = cos(half_t2)*sin(half_t1 + half_t3);
+    }
+    else
+    {
+        /* Invalid sequence given. */
+        return false;
+    }
+
     return true;
 }
 
-bool euler_from_quaternion(quaternion_t q, double *roll, double *pitch, double *yaw)
+bool euler_from_quaternion(quaternion_t q, double *theta_1, double *theta_2, double *theta_3, uint8_t *seq, bool extrinsic)
 {
-    /* ZYX sequence*/
-    if (roll == NULL || pitch == NULL || yaw == NULL)
+    if (!extrinsic)
     {
-        return false;
+        /* If an intrinsic rotation, switch order. */
+        uint8_t temp = seq[0];
+        seq[0] = seq[2];
+        seq[2] = temp;
     }
 
-    q = quaternion_normalize(q);
-    if (q.r >= INFINITY)
+    /* create quaternion indices and quaternion array so we can index into it. */
+    uint8_t i = seq[0];
+    uint8_t j = seq[1];
+    uint8_t k = seq[2];
+
+    double quat[4] = {q.r, q.i, q.j, q.k};
+
+    bool not_proper = true;
+    if (seq[0] == seq[2])
     {
-        return false;
+        not_proper = false;
+        k = 6 - i - j;
     }
 
-    *roll = atan2(2.0f*(q.r*q.i + q.j*q.k), 1.0f - 2.0f*(q.i*q.i + q.j*q.j));
-    *pitch = (-M_PI/2.0f) + 2.0f*atan2(sqrt(1.0f + 2.0f*(q.r*q.j - q.i*q.k)),sqrt(1.0f - 2.0f*(q.r*q.j - q.i*q.k)));
-    *yaw = atan2(2.0f*(q.r*q.k + q.i*q.j), 1.0f - 2.0f*(q.j*q.j + q.k*q.k));
+    double a = 0.0f;
+    double b = 0.0f;
+    double c = 0.0f;
+    double d = 0.0f;
+
+    double eta = (double) (i - j)*(j - k)*(k - i)/2.0f;
+
+    if (not_proper)
+    {
+        a = quat[0] - quat[j];
+        b = quat[i] + quat[k]*eta;
+        c = quat[j] + quat[0];
+        d = quat[k]*eta - quat[i];
+    }
+    else
+    {
+        a = quat[0];
+        b = quat[i];
+        c = quat[j];
+        d = quat[k]*eta;
+    }
+
+    *theta_2 = acos(2.0f*((a*a + b*b)/(a*a + b*b + c*c + d*d)) - 1.0f);
+
+    bool safe1 = fabs(*theta_2) >= FLOAT_ZERO_THRESHOLD;
+    bool safe2 = fabs((*theta_2) - M_PI) >= FLOAT_ZERO_THRESHOLD && fabs((*theta_2) + M_PI) >= FLOAT_ZERO_THRESHOLD;
+    bool safe = safe1 && safe2;
+
+    if (safe)
+    {
+        double half_sum = atan2(b,a);
+        double half_diff = atan2(-1.0f*d,c);
+        *theta_1 = half_sum + half_diff;
+        *theta_3 = half_sum - half_diff;
+    }
+    else
+    {
+        if (!extrinsic)
+        {
+            *theta_1 = 0.0f;
+            if (!safe1)
+            {
+                double half_sum = atan2(b,a);
+                *theta_3 = 2.0f*half_sum;
+            }
+            else if (!safe2)
+            {
+                double half_diff = atan2(-1.0f*d,c);
+                *theta_3 = -2.0f*half_diff;
+            }
+        }
+        else
+        {
+            *theta_3 = 0.0f;
+            if (!safe1)
+            {
+                double half_sum = atan2(b,a);
+                *theta_1 = 2.0f*half_sum;
+            }
+            else if (!safe2)
+            {
+                double half_diff = atan2(-1.0f*d,c);
+                *theta_1 = 2.0f*half_diff;
+            }
+        }
+    }
+
+    /* Clamp angles to [-pi,pi]*/
+    if (*theta_1 < -1.0f*M_PI)
+    {
+        *theta_1 = *theta_1 + 2.0f*M_PI;
+    }
+    else if (*theta_1 > M_PI)
+    {
+        *theta_1 = *theta_1 - 2.0f*M_PI;
+    }
+    if (*theta_2 < -1.0f*M_PI)
+    {
+        *theta_2 = *theta_2 + 2.0f*M_PI;
+    }
+    else if (*theta_2 > M_PI)
+    {
+        *theta_2 = *theta_2 - 2.0f*M_PI;
+    }
+    if (*theta_3 < -1.0f*M_PI)
+    {
+        *theta_3 = *theta_3 + 2.0f*M_PI;
+    }
+    else if (*theta_3 > M_PI)
+    {
+        *theta_3 = *theta_3 - 2.0f*M_PI;
+    }
+
+    if (not_proper)
+    {
+        *theta_3 = eta*(*theta_3);
+        *theta_2 = *theta_2 - M_PI/2.0f;
+    }
+
+    if (!extrinsic)
+    {
+        double temp = *theta_1;
+        *theta_1 = *theta_3;
+        *theta_3 = temp;
+    }
+
     return true;
 }
 
 bool quaternion_from_axis_angle(double angle, double axis_x, double axis_y, double axis_z, quaternion_t *q)
 {
-    /* */
+    /* Check for output location. */
     if (q == NULL)
     {
         return false;
@@ -356,10 +563,10 @@ bool axis_angle_from_quaternion(quaternion_t q, double *angle, double *axis_x, d
     return true;
 }
 
-bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle, double *axis_x, double *axis_y, double *axis_z)
+bool axis_angle_from_euler(double theta_1, double theta_2, double theta_3, uint8_t *seq, bool extrinsic, double *angle, double *axis_x, double *axis_y, double *axis_z)
 {
     quaternion_t q;
-    if (!quaternion_from_euler(roll, pitch, yaw, &q))
+    if (!quaternion_from_euler(theta_1, theta_2, theta_3, &q, seq, extrinsic))
     {
         return false;
     }
@@ -371,7 +578,7 @@ bool axis_angle_from_euler(double roll, double pitch, double yaw, double *angle,
     return true;
 }
 
-bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double axis_z, double *roll, double *pitch, double *yaw)
+bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double axis_z, uint8_t *seq, bool extrinsic, double *theta_1, double *theta_2, double *theta_3)
 {
     quaternion_t q;
     if (!quaternion_from_axis_angle(angle, axis_x, axis_y, axis_z, &q))
@@ -379,7 +586,7 @@ bool euler_from_axis_angle(double angle, double axis_x, double axis_y, double ax
         return false;
     }
 
-    if (!euler_from_quaternion(q, roll, pitch, yaw))
+    if (!euler_from_quaternion(q, theta_1, theta_2, theta_3, seq, extrinsic))
     {
         return false;
     }
@@ -479,7 +686,7 @@ bool axis_angle_from_rotation_matrix(const asp_array_t *rotation_matrix, double 
     }
 }
 
-bool euler_from_rotation_matrix(const asp_array_t *rotation_matrix, double *roll, double *pitch, double *yaw)
+bool euler_from_rotation_matrix(const asp_array_t *rotation_matrix, double *theta_1, double *theta_2, double *theta_3, uint8_t *seq, bool extrinsic)
 {
     quaternion_t q;
     if (!quaternion_from_rotation_matrix(rotation_matrix, &q))
@@ -487,7 +694,7 @@ bool euler_from_rotation_matrix(const asp_array_t *rotation_matrix, double *roll
         return false;
     }
 
-    if (!euler_from_quaternion(q, roll, pitch, yaw))
+    if (!euler_from_quaternion(q, theta_1, theta_2, theta_3, seq, extrinsic))
     {
         return false;
     }
@@ -541,55 +748,18 @@ bool rotation_matrix_from_quaternion(quaternion_t q, asp_array_t **rotation_matr
     return true;
 }
 
-bool rotation_matrix_from_euler(double roll, double pitch, double yaw, asp_array_t **rotation_matrix)
+bool rotation_matrix_from_euler(double theta_1, double theta_2, double theta_3, asp_array_t **rotation_matrix, uint8_t *seq, bool extrinsic)
 {
-    /* Perform ZYX rotation (yaw, pitch, roll) for R = Rz*Ry*Rx
-     *
-     * R = [ cos(yaw)*cos(pitch), cos(yaw)*sin(pitch)*sin(roll) - sin(yaw)*cos(roll), cos(yaw)*sin(pitch)*cos(roll) + sin(yaw)*sin(roll) ]
-     *     [ sin(yaw)*cos(pitch), sin(yaw)*sin(pitch)*sin(roll) + cos(yaw)*cos(roll), sin(yaw)*sin(pitch)*cos(roll) - cos(yaw)*sin(roll) ]
-     *     [ -sin(pitch), cos(pitch)*sin(roll), cos(pitch)*cos(roll) ]
-     */
-    if (rotation_matrix == NULL)
+    quaternion_t q;
+    if (!quaternion_from_euler(theta_1, theta_2, theta_3, &q, seq, extrinsic))
     {
-        /* error when rotation matrix output is NULL. */
         return false;
     }
 
-    if ((*rotation_matrix) == NULL)
+    if (!rotation_matrix_from_quaternion(q, rotation_matrix))
     {
-        (*rotation_matrix) = (asp_array_t *)mymalloc(sizeof(asp_array_t) + 9*sizeof(complex_t));
-        if ((*rotation_matrix) == NULL)
-        {
-            return false;
-        }
-        (*rotation_matrix)->row_count = 3;
-        (*rotation_matrix)->column_count = 3;
-    }
-    else if ((*rotation_matrix)->column_count != 3 || (*rotation_matrix)->row_count != 3)
-    {
-        /* Rotation matrix output is of the wrong shape. */
         return false;
     }
-    memset((*rotation_matrix)->data,0,9*sizeof(complex_t));
-
-    /* Compute trig functions that will be used repeatedly. */
-    double s_yaw = sin(yaw);
-    double c_yaw = cos(yaw);
-    double s_pitch = sin(pitch);
-    double c_pitch = cos(pitch);
-    double s_roll = sin(roll);
-    double c_roll = cos(roll);
-
-    /* Compute matrix values. */
-    (*rotation_matrix)->data[0].real = c_yaw*c_pitch;
-    (*rotation_matrix)->data[1].real = c_yaw*s_pitch*s_roll - s_yaw*c_roll;
-    (*rotation_matrix)->data[2].real = c_yaw*s_pitch*c_roll + s_yaw*s_roll;
-    (*rotation_matrix)->data[3].real = s_yaw*c_pitch;
-    (*rotation_matrix)->data[4].real = s_yaw*s_pitch*s_roll + c_yaw*c_roll;
-    (*rotation_matrix)->data[5].real = s_yaw*s_pitch*c_roll - c_yaw*s_roll;
-    (*rotation_matrix)->data[6].real = -1.0f*s_pitch;
-    (*rotation_matrix)->data[7].real = c_pitch*s_roll;
-    (*rotation_matrix)->data[8].real = c_pitch*c_roll;
 
     return true;
 }
