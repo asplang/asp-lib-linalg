@@ -15,7 +15,7 @@ lib
 
 def rotate_vector(v, rot, seq='XYZ') = AspLib_rotate_vector
 
-def as_euler(rot, seq='XYZ') = AspLib_as_euler
+def as_euler(rot, seq_out='XYZ', seq_in='XYZ') = AspLib_as_euler
 
 def as_matrix(rot, seq='XYZ') = AspLib_as_matrix
 

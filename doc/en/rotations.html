@@ -90,63 +90,73 @@
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.rotate_vector(v, rot)</code></li>
+            <li><code>rotations.rotate_vector(v, rot, seq='XYZ')</code></li>
         </td>
         <td>
             Takes a vector <code>v</code> which is a 3 element array
             which is either 1D or a 3x1 column vector and rotates it
             by the rotation <code>rot</code>. This rotation can be of
-            any of the rotation representations*.
+            any of the rotation representations*. If using an euler
+            angle, the sequence can be optionally included.
         </td>
       </tr>
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.as_euler(rot)</code></li>
+            <li><code>rotations.as_euler(rot, seq_out='XYZ', seq_in='XYZ')</code></li>
         </td>
         <td>
             Takes an input rotation <code>rot</code> and converts it
             to the euler angle representation (in ZYX order).
             The input rotation can be any rotation representation*.
+            If the input rotation is an euler angle sequence, the
+            sequence can be optionally specified using <code>seq_in</code>.
+            The output rotation can be specified using <code>seq_out</code>.
         </td>
       </tr>
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.as_matrix(rot)</code></li>
+            <li><code>rotations.as_matrix(rot, seq='XYZ')</code></li>
         </td>
         <td>
             Takes an input rotation <code>rot</code> and converts it
             to a 3x3 rotation matrix.
-            The input rotation can be any rotation representation*.            
+            The input rotation can be any rotation representation*.
+            If the input angle is an euler angle sequence, the
+            sequence can be optionally input as <code>seq</code>.
         </td>
       </tr>
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.as_quat(rot)</code></li>
+            <li><code>rotations.as_quat(rot, seq='XYZ')</code></li>
         </td>
         <td>
             Takes an input rotation <code>rot</code> and converts it
             to a unit quaternion.
             The input rotation can be any rotation representation*.
+            If the input angle is an euler angle sequence, the
+            sequence can be optionally input as <code>seq</code>.
         </td>
       </tr>
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.as_axisangle(rot)</code></li>
+            <li><code>rotations.as_axisangle(rot, seq='XYZ')</code></li>
         </td>
         <td>
             Takes an input rotation <code>rot</code> and converts it
             to the axis angle representation.
             The input rotation can be any rotation representation*.
+            If the input angle is an euler angle sequence, the
+            sequence can be optionally input as <code>seq</code>.
         </td>
       </tr>
       <tr>
         <td>
             <ul style='list-style-type:none; padding:0; margin:0'>
-            <li><code>rotations.compose_rotations(rot1, rot2)</code></li>
+            <li><code>rotations.compose_rotations(rot1, rot2, seq1='XYZ', seq2='XYZ')</code></li>
         </td>
         <td>
             Takes two rotations and composes them into a single rotation,
@@ -154,6 +164,9 @@
             <code>rot2</code>. If both rotations are represented as
             matrices, the output will also be a matrix.
             Else, the output will be given as a unit quaternion.
+            If the input angles are euler angle sequences, the
+            sequences can be optionally input through 
+            <code>seq1</code> and <code>seq2</code>.
         </td>
       </tr>
       <tr>
@@ -234,7 +247,7 @@
     </table>
     <section style="font-size: 10px;">
     <p>
-      *Rotation representations supported include Euler Angles (in ZYX order),
+      *Rotation representations supported include Euler Angles,
       axis-angle, rotation matrix, and unit quaternions.
     </p>
     </section>
@@ -244,10 +257,17 @@
     <h5>Euler Angles</h5>
 
     <p>
-      Euler angles are currently only supported in ZYX order. In asp, they
-      can be represented as a 3-tuple with
-      (X rotation, Y rotation, Z rotation). Any 3-tuple that is passed
-      as a rotation is interpreted in this way.
+      Euler angles are supported for intrinsic and extrinsic rotations.
+      In asp, they can be represented as a 3-tuple with
+      (Theta 1, Theta 2, Theta 3). Any 3-tuple that is passed
+      as a rotation is interpreted in this way. By default, the euler
+      angle is represented as an intrinsic rotation in XYZ sequence.
+      Sequences can be input as a sequence of 3 characters following
+      any of the 12 valid proper or Tait-Bryan angles using the characters
+      'x', 'y', and 'z'. If the characters are input in upper case, the
+      rotation is treated as an intrinsic rotation, while if it is input
+      in lower case they are treated as extrinsic rotations, following
+      the convention used by SciPy.
     </p>
 
     <h5>Unit Quaternion</h5>

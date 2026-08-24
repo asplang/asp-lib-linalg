@@ -358,6 +358,7 @@ static AspRunResult Return_Rotation(AspEngine *engine, AspDataEntry **return_val
             AspDataEntry *e_t2 = AspNewFloat(engine, rot.data.euler.t2);
             AspDataEntry *e_t3 = AspNewFloat(engine, rot.data.euler.t3);
             *return_value = AspNewTuple(engine);
+
             if (e_t1 == NULL || e_t2 == NULL || e_t3 == NULL ||
                 *return_value == NULL ||
                 !AspTupleAppend(engine, *return_value, e_t1, true) ||
@@ -507,12 +508,13 @@ ASP_LIB_API AspRunResult AspLib_rotate_vector
 ASP_LIB_API AspRunResult AspLib_as_euler
     (AspEngine *engine,
      AspDataEntry *rot,
-     AspDataEntry *seq,
+     AspDataEntry *seq_out,
+     AspDataEntry *seq_in,
      AspDataEntry **return_value)
 {
     //Identify the current type of rotation and return an euler_angle representation
     Rotation_t rotation_parsed = {0};
-    AspRunResult parse_result = Parse_Rotation(engine, rot, seq, &rotation_parsed);
+    AspRunResult parse_result = Parse_Rotation(engine, rot, seq_in, &rotation_parsed);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
@@ -521,7 +523,7 @@ ASP_LIB_API AspRunResult AspLib_as_euler
     Rotation_t outputRotation = {0};
     outputRotation.type = ROTATION_TYPE_EULER_ANGLES;
 
-    parse_result = Parse_EulerSequence(engine, seq, outputRotation.data.euler.seq, &outputRotation.data.euler.extrinsic);
+    parse_result = Parse_EulerSequence(engine, seq_out, outputRotation.data.euler.seq, &outputRotation.data.euler.extrinsic);
     if (parse_result != AspRunResult_OK)
     {
         return parse_result;
