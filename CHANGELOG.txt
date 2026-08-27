@@ -6,6 +6,8 @@ chronological order.
 
 Changes
 -------
+Version 0.2.2.0:
+- Added euler angle conversions for intrinsic/extrinsic and all 12 euler sequences
 Version 0.2.1.0:
 - Added rotations library for handling 3D rotations.
 Version 0.2.0.0:
